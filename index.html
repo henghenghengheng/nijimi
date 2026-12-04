@@ -96,8 +96,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tab .x{width:19px;height:19px;border-radius:5px;display:grid;place-items:center;font-size:11px;flex:0 0 auto;opacity:.55}
 .tab .x:hover{background:var(--line);opacity:1}
 .tab .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:0 0 auto}
-#tabadd{padding:0 13px;color:var(--fg-dim);font-size:17px;line-height:1;flex:0 0 auto}
-#tabadd:hover{color:var(--fg);background:var(--surface)}
+#tabadd,.tabadd{padding:0 13px;color:var(--fg-dim);font-size:17px;line-height:1;flex:0 0 auto}
+#tabadd:hover,.tabadd:hover{color:var(--fg);background:var(--surface)}
+#tabboard{font-size:13px}
 
 /* ---------- body ---------- */
 #main{flex:1 1 auto;display:flex;min-height:0}
@@ -207,6 +208,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   background:var(--fg);color:var(--bg);padding:9px 15px;border-radius:999px;font-size:13px;
   box-shadow:var(--shadow);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;z-index:40;max-width:min(90vw,520px)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+#scroller.boardscroll{overflow:hidden;padding:0;touch-action:none}
+#pagesEl.boardmode{display:block;padding:0;gap:0;margin:0}
+.page.boardpage{box-shadow:none;border-radius:0;max-width:none;margin:0}
+.page.boardpage canvas{border-radius:0}
+.startbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+/* the sheet sits low, so the dashed page rectangles it is describing stay
+   in sight behind it */
+#boardx{position:fixed;inset:0;z-index:60;background:rgba(20,18,14,.14);
+  display:flex;align-items:flex-end;justify-content:center;padding:20px}
+#boardx .sheet{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  padding:22px 24px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+#boardx h2{margin:0 0 6px;font-size:17px;letter-spacing:-.01em}
+#boardx .bxsub{margin:0 0 18px;color:var(--fg-dim);font-size:12.5px;line-height:1.5}
+.bxrow{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.bxlab{color:var(--fg-dim);font-size:12px;width:34px;flex:0 0 auto}
+.bxinfo{margin:16px 0 0;font-size:12.5px;color:var(--fg-dim);min-height:1.4em}
+.bxbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 #ring{position:fixed;border:1.5px solid var(--accent);border-radius:50%;pointer-events:none;z-index:30;display:none}
 #file{display:none}
 @media (max-width:620px){
@@ -228,8 +246,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <body>
 <div id="app">
   <header id="bar">
-    <div class="brand" title="Nijimi 滋み — the way ink spreads into paper"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滋み</span></span></div>
+    <div class="brand" title="Nijimi 滲み — the way ink spreads into paper"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滲み</span></span></div>
     <button class="btn" id="openBtn">Open PDF</button>
+    <button class="btn" id="boardBtn" type="button" title="A blank, boundless canvas">Board</button>
     <span class="docname" id="docname"></span>
     <div class="spacer"></div>
     <div class="group" id="pagegrp" hidden>
@@ -288,10 +307,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div id="start">
       <div class="startcard">
         <div class="drop" id="drop">
-          <div class="brand lockup"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滋み</span></span></div>
+          <div class="brand lockup"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滲み</span></span></div>
           <h1>A PDF annotator for pen and tablet</h1>
-          <p>Drop a PDF here, or open one. Four pressure-sensitive pens, a highlighter, typed notes and shapes &#8212; all vector, all still editable the next time you open it. <em>Nijimi</em> is the way ink spreads into paper.</p>
-          <button class="btn primary" id="openBtn2">Open a PDF</button>
+          <p>Drop a PDF here, or open one. Four pressure-sensitive pens, a highlighter, typed notes and shapes &#8212; all vector, all still editable the next time you open it. Or start a whiteboard: a canvas with no edges, cut into pages when you export it. <em>Nijimi</em> is the way ink spreads into paper.</p>
+          <div class="startbtns">
+            <button class="btn primary" id="openBtn2">Open a PDF</button>
+            <button class="btn" id="boardBtn2" type="button">New whiteboard</button>
+          </div>
           <div class="hint" style="margin-top:16px">
             <span><kbd>1</kbd>&#8202;–&#8202;<kbd>6</kbd> tools</span>
             <span><kbd>[</kbd> <kbd>]</kbd> size</span>
@@ -316,6 +338,35 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     </div>
 
     <div id="scroller" hidden><div id="pagesEl"></div></div>
+
+    <div id="boardx" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bxh">
+        <h2 id="bxh">Export the board</h2>
+        <p class="bxsub">The dashed rectangles on the board behind this are the pages you will get.</p>
+        <div class="bxrow">
+          <span class="bxlab">Cut</span>
+          <div class="seg" id="bxmode" role="group" aria-label="How to cut the board">
+            <button type="button" data-mode="one"   aria-pressed="true">One page</button>
+            <button type="button" data-mode="split" aria-pressed="false">Split, actual size</button>
+            <button type="button" data-mode="fitw"  aria-pressed="false">Fit the width, then split</button>
+          </div>
+        </div>
+        <div class="bxrow" id="bxsizerow">
+          <span class="bxlab">Page</span>
+          <div class="seg" id="bxsize" role="group" aria-label="Page size">
+            <button type="button" data-size="a4p" aria-pressed="true">A4 &#8593;</button>
+            <button type="button" data-size="a4l" aria-pressed="false">A4 &#8594;</button>
+            <button type="button" data-size="ltp" aria-pressed="false">Letter &#8593;</button>
+            <button type="button" data-size="ltl" aria-pressed="false">Letter &#8594;</button>
+          </div>
+        </div>
+        <p class="bxinfo" id="bxinfo"></p>
+        <div class="bxbtns">
+          <button class="btn" id="bxcancel" type="button">Cancel</button>
+          <button class="btn primary" id="bxgo" type="button">Export</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 <input type="file" id="file" accept="application/pdf,.pdf">
@@ -356,7 +407,8 @@ const S = {
   downloads:undefined,
   dirty:false,
   handle:null, syncBlocked:false, syncedAt:0,
-  open:[]                // [{id, name, scroll}] — the documents this session has open
+  open:[],               // [{id, name, scroll}] — the documents this session has open
+  board:null             // set when the open document is a whiteboard, not a PDF
 };
 const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -549,7 +601,7 @@ async function drawRecents(){
     row.className = 'rec'; row.type = 'button';
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = f.name;
     const mt = document.createElement('span'); mt.className = 'mt';
-    mt.textContent = f.pages + (f.pages === 1 ? ' page · ' : ' pages · ') + ago(f.updated);
+    mt.textContent = (f.board ? 'whiteboard · ' : f.pages + (f.pages === 1 ? ' page · ' : ' pages · ')) + ago(f.updated);
     const dl = document.createElement('span'); dl.className = 'del'; dl.textContent = '✕'; dl.title = 'Remove from this browser';
     row.append(nm, mt, dl);
     row.addEventListener('click', async (e)=>{
@@ -557,6 +609,7 @@ async function drawRecents(){
         await del('files', f.id); await del('ink', f.id); drawRecents(); return; }
       const rec = await get('files', f.id);
       if (!rec){ toast('That file is no longer stored here.'); drawRecents(); return; }
+      if (rec.board){ await openBoard(f.id, rec.name); return; }
       open(new Uint8Array(rec.bytes), rec.name, f.id);
     });
     list.appendChild(row);
@@ -616,6 +669,11 @@ function drawTabs(){
   add.id = 'tabadd'; add.type = 'button'; add.title = 'Open another PDF'; add.textContent = '+';
   add.addEventListener('click', ()=>$('#file').click());
   bar.appendChild(add);
+  const nb = document.createElement('button');
+  nb.id = 'tabboard'; nb.className = 'tabadd'; nb.type = 'button';
+  nb.title = 'New whiteboard'; nb.textContent = '\u25a2';
+  nb.addEventListener('click', newBoard);
+  bar.appendChild(nb);
 }
 
 /* The strip survives a reload: only ids and names are written down, and
@@ -651,10 +709,11 @@ async function switchTo(id, force){
   if (cur) cur.scroll = $('#scroller').scrollTop;
   if (S.dirty) await save();
   const rec = await get('files', id);
-  if (!rec || !rec.bytes){
+  if (!rec || (!rec.bytes && !rec.board)){
     toast('That document is no longer stored in this browser.');
     S.open = S.open.filter(t => t.id !== id); drawTabs(); return;
   }
+  if (rec.board){ await openBoard(id, rec.name); saveSession(); return; }
   await open(new Uint8Array(rec.bytes), rec.name, id);
   const t = S.open.filter(x => x.id === id)[0];
   if (t && t.scroll) $('#scroller').scrollTop = t.scroll;
@@ -679,7 +738,10 @@ async function closeDoc(id){
    so this throws away only the rendered pages. */
 function showStart(){
   if (S.pdf){ try{ S.pdf.destroy(); }catch(e){} }
-  S.pdf = null; S.bytes = null; S.id = null; S.name = '';
+  S.pdf = null; S.bytes = null; S.id = null; S.name = ''; S.board = null;
+  $('#pagesEl').classList.remove('boardmode');
+  $('#scroller').classList.remove('boardscroll');
+  $('#boardx').hidden = true;
   S.pages = []; S.annots = new Map(); S.undo = []; S.redo = [];
   S.handle = null; S.syncBlocked = false; S.syncedAt = 0; S.dirty = false;
   $('#pagesEl').textContent = '';
@@ -711,10 +773,13 @@ async function open(bytes, name, id){
   toast('Opening ' + name + '…', 1400);
   if (S.id && S.id !== id && S.dirty) await save();
   if (S.pdf){ try{ S.pdf.destroy(); }catch(e){} S.pdf = null; }
-  S.bytes = bytes; S.name = name; S.id = id;
+  S.bytes = bytes; S.name = name; S.id = id; S.board = null;
   S.annots = new Map(); S.undo = []; S.redo = []; S.pages = [];
   S.handle = null; S.syncBlocked = false; S.syncedAt = 0;
   $('#pagesEl').textContent = '';
+  $('#pagesEl').classList.remove('boardmode');
+  $('#scroller').classList.remove('boardscroll');
+  $('#boardx').hidden = true;
   try{
     S.pdf = await PDFJS.getDocument({data: bytes.slice(0), isEvalSupported:false}).promise;
   }catch(e){
@@ -798,8 +863,220 @@ async function open(bytes, name, id){
   toast(name + ' · ' + S.pdf.numPages + (S.pdf.numPages === 1 ? ' page' : ' pages'), 2200);
 }
 
+/* ---------------- whiteboard ----------------
+   A board is a document with no PDF behind it. Instead of a canvas the size
+   of the page, it has one canvas the size of the window and a viewport that
+   is nothing but an offset and a scale: panning moves the offset, so there is
+   no edge to reach and nothing is allocated for the parts you are not looking
+   at. That is what makes it boundless — a canvas big enough to be "infinite"
+   would be hundreds of megabytes at any useful zoom.
+
+   Board points run with y DOWNWARD, like the screen. PDF space runs upward.
+   The only place that difference matters is the export, which flips.
+*/
+const BOARD_GRID = 24;
+
+function boardVP(){
+  return {
+    get width(){ return S.board.vw; },
+    get height(){ return S.board.vh; },
+    convertToViewportPoint(x, y){ return [(x - S.board.offX) * S.zoom, (y - S.board.offY) * S.zoom]; },
+    convertToPdfPoint(vx, vy){ return [vx / S.zoom + S.board.offX, vy / S.zoom + S.board.offY]; }
+  };
+}
+function sizeBoard(){
+  if (!S.board || !S.pages.length) return;
+  const sc = $('#scroller'), dpr = DPR();
+  const w = Math.max(1, sc.clientWidth), h = Math.max(1, sc.clientHeight);
+  S.board.vw = w; S.board.vh = h;
+  const p = S.pages[0];
+  p.el.style.width = w + 'px'; p.el.style.height = h + 'px';
+  for (const c of [p.pdf, p.ink, p.live]){ c.width = Math.floor(w*dpr); c.height = Math.floor(h*dpr); }
+  redrawBoard();
+}
+function redrawBoard(){
+  if (!S.board || !S.pages.length) return;
+  const p = S.pages[0], B = S.board;
+  const ctx = ctxOf(p.pdf);
+  ctx.clearRect(0, 0, B.vw, B.vh);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, B.vw, B.vh);
+  const step = BOARD_GRID * S.zoom;
+  if (step >= 9){                       // a dot grid, so panning has a reference
+    ctx.fillStyle = 'rgba(110,105,95,.28)';
+    let x0 = -(((B.offX % BOARD_GRID) + BOARD_GRID) % BOARD_GRID) * S.zoom;
+    let y0 = -(((B.offY % BOARD_GRID) + BOARD_GRID) % BOARD_GRID) * S.zoom;
+    for (let x = x0; x < B.vw; x += step)
+      for (let y = y0; y < B.vh; y += step) ctx.fillRect(x, y, 1, 1);
+  }
+  redrawInk(p);
+  if (S.board.plan) boardPreview(S.board.plan);
+}
+function panBoard(dx, dy){
+  if (!S.board) return;
+  S.board.offX += dx / S.zoom;
+  S.board.offY += dy / S.zoom;
+  redrawBoard();
+}
+function zoomBoard(z, anchor){
+  const B = S.board;
+  const ax = (anchor && anchor.x != null) ? anchor.x : B.vw/2;
+  const ay = (anchor && anchor.y != null) ? anchor.y : B.vh/2;
+  const bx = ax / S.zoom + B.offX, by = ay / S.zoom + B.offY;
+  S.zoom = Math.max(.1, Math.min(6, z));
+  B.offX = bx - ax / S.zoom; B.offY = by - ay / S.zoom;
+  $('#zlabel').textContent = Math.round(S.zoom * 100) + '%';
+  redrawBoard();
+}
+/* every mark on the board, as one rectangle in board points */
+function strokeBox(s){
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = (x, y) => { if (x<x0) x0=x; if (x>x1) x1=x; if (y<y0) y0=y; if (y>y1) y1=y; };
+  if (s.pts && s.pts.length){ for (const q of s.pts) take(q[0], q[1]); }
+  else if (s.a && s.b){ take(s.a[0], s.a[1]); take(s.b[0], s.b[1]); }
+  else if (s.tool === 'text'){
+    const m = textMetrics(s);          // y is the top of the block, y down
+    take(s.x, s.y); take(s.x + m.w, s.y + m.h);
+  } else return null;
+  const pad = (s.w || 2) * .75 + 2;
+  return {x0:x0-pad, y0:y0-pad, x1:x1+pad, y1:y1+pad};
+}
+function boardBBox(pad){
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const list of S.annots.values()) for (const s of list){
+    const b = strokeBox(s); if (!b) continue;
+    if (b.x0<x0) x0=b.x0; if (b.y0<y0) y0=b.y0; if (b.x1>x1) x1=b.x1; if (b.y1>y1) y1=b.y1;
+  }
+  if (!isFinite(x0)) return null;
+  pad = pad || 0;
+  return {x:x0-pad, y:y0-pad, w:(x1-x0)+pad*2, h:(y1-y0)+pad*2};
+}
+function boardFit(initial){
+  const B = S.board; if (!B) return;
+  const bb = boardBBox(30);
+  if (!bb){ B.offX = -B.vw/2; B.offY = -B.vh/2; S.zoom = 1; $('#zlabel').textContent = '100%'; redrawBoard(); return; }
+  const z = Math.max(.1, Math.min(initial ? 1 : 6, Math.min(B.vw/bb.w, B.vh/bb.h)));
+  S.zoom = z;
+  B.offX = bb.x + bb.w/2 - B.vw/(2*z);
+  B.offY = bb.y + bb.h/2 - B.vh/(2*z);
+  $('#zlabel').textContent = Math.round(z*100) + '%';
+  redrawBoard();
+}
+function bindBoardPan(p){
+  let pan = null;
+  p.el.addEventListener('pointerdown', e => {
+    if (S.tool !== 'pan' && e.button !== 1) return;
+    pan = {x:e.clientX, y:e.clientY};
+    try{ p.el.setPointerCapture(e.pointerId); }catch(err){}
+    e.preventDefault();
+  });
+  p.el.addEventListener('pointermove', e => {
+    if (!pan) return;
+    panBoard(pan.x - e.clientX, pan.y - e.clientY);
+    pan.x = e.clientX; pan.y = e.clientY;
+  });
+  const end = ()=>{ pan = null; };
+  p.el.addEventListener('pointerup', end);
+  p.el.addEventListener('pointercancel', end);
+}
+
+async function newBoard(){
+  const d = new Date();
+  const name = 'Whiteboard ' + d.toLocaleDateString(undefined, {day:'numeric', month:'short'}) +
+               ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  await openBoard('board-' + Date.now().toString(36), name);
+}
+async function openBoard(id, name){
+  if (S.id && S.id !== id && S.dirty) await save();
+  if (S.pdf){ try{ S.pdf.destroy(); }catch(e){} S.pdf = null; }
+  S.bytes = null; S.name = name; S.id = id;
+  S.annots = new Map(); S.undo = []; S.redo = []; S.pages = [];
+  S.handle = null; S.syncBlocked = false; S.syncedAt = 0;
+  S.board = {offX:-400, offY:-300, vw:1, vh:1, plan:null};
+  $('#pagesEl').textContent = '';
+  const saved = await get('ink', id);
+  if (saved && saved.pages) for (const k of Object.keys(saved.pages)) S.annots.set(+k, saved.pages[k]);
+
+  const el = document.createElement('div'); el.className = 'page boardpage';
+  const cp = document.createElement('canvas'); cp.className = 'pdf';
+  const ci = document.createElement('canvas'); ci.className = 'ink';
+  const cl = document.createElement('canvas'); cl.className = 'live';
+  const sh = document.createElement('div'); sh.className = 'shimmer'; sh.hidden = true;
+  el.append(sh, cp, ci, cl);
+  $('#pagesEl').appendChild(el);
+  $('#pagesEl').classList.add('boardmode');
+  $('#scroller').classList.add('boardscroll');
+  const info = {num:1, bw:0, bh:0, el, pdf:cp, ink:ci, live:cl, sh,
+                viewport:boardVP(), rendered:true, task:null, board:true};
+  S.pages = [info];
+  bindInput(info); bindBoardPan(info);
+  if (S.tool === 'pan') info.el.classList.add('panning');
+
+  $('#start').hidden = true; $('#scroller').hidden = false; $('#rail').hidden = false;
+  $('#pagegrp').hidden = true; $('#zoomgrp').hidden = false; $('#exportBtn').hidden = false;
+  $('#saveWork').hidden = true; $('#railpos').hidden = false; $('#closeBtn').hidden = false;
+  $('#docname').textContent = '';
+  S.fit = false; S.zoom = 1;
+  sizeBoard(); boardFit(true);
+
+  const prev = await get('files', id);
+  await put('files', Object.assign({}, prev || {}, {id, name, board:true, size:0, pages:1, updated:Date.now()}));
+  const tab = S.open.filter(t => t.id === id)[0];
+  if (tab) tab.name = name; else S.open.push({id, name, scroll:0});
+  drawTabs(); saveSession(); syncChip(); drawRecents();
+  toast(name + ' \u2014 drag with the hand tool or two fingers to move around', 3200);
+}
+
+/* ---------------- cutting a board into pages ---------------- */
+const PAGE_SIZES = {
+  a4p:{label:'A4 portrait',      w:595.28, h:841.89},
+  a4l:{label:'A4 landscape',     w:841.89, h:595.28},
+  ltp:{label:'Letter portrait',  w:612,    h:792},
+  ltl:{label:'Letter landscape', w:792,    h:612}
+};
+/* Work out the page rectangles for a set of options. `mode` is one of:
+   one   — a single page the size of everything drawn
+   split — real-size pages, laid out as a grid over the board
+   fitw  — scale so the whole width lands on one page, then split downward */
+function boardPlan(opts){
+  const m = opts.margin == null ? 24 : opts.margin;
+  const bb = boardBBox(opts.mode === 'one' ? m : 10);
+  if (!bb) return null;
+  if (opts.mode === 'one')
+    return {mode:'one', pageW:Math.max(36, bb.w), pageH:Math.max(36, bb.h), k:1, m:0,
+            rects:[{x:bb.x, y:bb.y, w:bb.w, h:bb.h}], cols:1, rows:1, bb};
+  const sz = PAGE_SIZES[opts.size] || PAGE_SIZES.a4p;
+  const availW = sz.w - m*2, availH = sz.h - m*2;
+  const k = opts.mode === 'fitw' ? Math.min(1, availW / bb.w) : 1;
+  const tileW = availW / k, tileH = availH / k;
+  const cols = Math.max(1, Math.ceil(bb.w / tileW - 1e-6));
+  const rows = Math.max(1, Math.ceil(bb.h / tileH - 1e-6));
+  const rects = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) rects.push({x:bb.x + c*tileW, y:bb.y + r*tileH, w:tileW, h:tileH});
+  return {mode:opts.mode, pageW:sz.w, pageH:sz.h, k, m, rects, cols, rows, bb};
+}
+/* show the cuts on the board itself, so the choice is visible before export */
+function boardPreview(plan){
+  const p = S.pages[0]; if (!p) return;
+  const ctx = ctxOf(p.live);
+  ctx.clearRect(0, 0, S.board.vw, S.board.vh);
+  if (!plan) return;
+  ctx.save();
+  ctx.lineWidth = 1.5; ctx.setLineDash([7, 5]);
+  ctx.strokeStyle = '#C13B32'; ctx.fillStyle = 'rgba(193,59,50,.9)';
+  ctx.font = '600 12px Inter, system-ui, sans-serif';
+  plan.rects.forEach((r, i) => {
+    const a = toScreen(p, [r.x, r.y]), b = toScreen(p, [r.x + r.w, r.y + r.h]);
+    ctx.strokeRect(a[0], a[1], b[0]-a[0], b[1]-a[1]);
+    ctx.fillText(String(i+1), a[0] + 6, a[1] + 16);
+  });
+  ctx.restore();
+}
+
 /* ---------------- zoom & layout ---------------- */
 function fitZoom(){
+  if (S.board) return S.zoom;
   const maxW = Math.max.apply(null, S.pages.map(p=>p.bw));
   const avail = $('#scroller').clientWidth - 44;
   return Math.max(.2, Math.min(4, avail / maxW));
@@ -812,6 +1089,7 @@ function fitZoom(){
    reference point is the top of the viewport. */
 function applyZoom(z, anchor){
   commitText();
+  if (S.board){ zoomBoard(z, anchor); return; }
   const sc = $('#scroller');
   const ay = anchor ? anchor.y : 0;
   const target = sc.scrollTop + ay;
@@ -846,6 +1124,7 @@ function applyZoom(z, anchor){
 let scanT;
 function schedule(){ clearTimeout(scanT); scanT = setTimeout(scan, 40); }
 function scan(){
+  if (S.board) return;
   const sc = $('#scroller');
   const top = sc.scrollTop - 700, bot = sc.scrollTop + sc.clientHeight + 700;
   for (const p of S.pages){
@@ -894,17 +1173,31 @@ async function render(p){
    pressure, speed and tilt. Screen and export then build the same outline
    from the same numbers, so the exported PDF matches the stroke you drew. */
 
-/* taperIn / taperOut are arc length in points over which the stroke opens and
-   closes. A taper of 0 means that end is a round cap instead: a technical pen
-   has a round nib and does not taper, a brush does almost nothing else.
-   `bleed` is now a spread in points, drawn under the stroke at `bleedA`. */
+/* taperIn / taperOut are the arc length in points over which a stroke opens
+   and closes. tipIn / tipOut are what is left at the very end of that taper,
+   as a fraction of the full radius: 0 runs out to a point, and anything above
+   that keeps a blunt tip which is then finished with a round cap. A brush
+   runs to a point; a nib does not.
+   `bleed` is a spread in points, drawn under the stroke at `bleedA`.
+
+   The fountain pen is a Pilot Kakuno with the M nib. A Japanese M lays down
+   roughly 0.5-0.6 mm, which is about a Western F — 1.6 pt here, not the
+   2.6 pt it was. It is a firm round steel nib on a beginner's pen: it barely
+   spreads under pressure, so `min` is high and the pressure response small,
+   and it starts and stops almost at full width with a rounded tip rather than
+   tapering like a flex nib. The wetness is the small bleed, not line
+   variation. */
 const PENS = {
-  fountain : {label:'Fountain',  w:2.6, gamma:.70, velo:.26, tilt:.45, bleed:.22, bleedA:.10, grain:0,  taperIn:3.5, taperOut:7,  min:.26},
-  fineliner: {label:'Fineliner', w:1.5, gamma:1,   velo:.08, tilt:0,   bleed:0,   grain:0,    taperIn:0,  taperOut:.9, min:.80},
+  fountain : {label:'Fountain',  w:1.6, gamma:.85, velo:.12, tilt:.10, bleed:.15, bleedA:.09, grain:0,
+              taperIn:1.6, taperOut:2.6, tipIn:.62, tipOut:.5,  min:.74},
+  fineliner: {label:'Fineliner', w:1.4, gamma:1,   velo:.06, tilt:0,   bleed:0,   grain:0,
+              taperIn:1.2, taperOut:2.0, tipIn:.62, tipOut:.48, min:.84},
   // 0.6 mm lead in a 3B-4B grade: the width is the lead, so it barely moves;
   // pressure and speed change how dark it lays down, which is `ink`
-  pencil   : {label:'Pencil',    w:1.8, gamma:.65, velo:.18, tilt:.18, bleed:0,   grain:.55,  taperIn:.5, taperOut:1.4, min:.86, ink:[.5,1]},
-  brush    : {label:'Brush',     w:4.6, gamma:.55, velo:.45, tilt:.35, bleed:.3,  bleedA:.12, grain:0,    taperIn:5,  taperOut:11, min:.12}
+  pencil   : {label:'Pencil',    w:1.8, gamma:.65, velo:.18, tilt:.18, bleed:0,   grain:.55,  ink:[.5,1],
+              taperIn:.6,  taperOut:1.4, tipIn:.55, tipOut:.45, min:.86},
+  brush    : {label:'Brush',     w:4.6, gamma:.55, velo:.45, tilt:.35, bleed:.3,  bleedA:.12, grain:0,
+              taperIn:5,   taperOut:11,  tipIn:0,   tipOut:0,   min:.12}
 };
 const PEN_ORDER = ['fountain','fineliner','pencil','brush'];
 const HL_PEN = {label:'Highlighter', gamma:1, velo:0, tilt:0, bleed:0, grain:0, taperIn:0, taperOut:0, min:1};
@@ -1040,14 +1333,18 @@ function radii(s, spread){
   }
   const tIn  = Math.min(P.taperIn  == null ? P.taper : P.taperIn,  total * .45);
   const tOut = Math.min(P.taperOut == null ? P.taper : P.taperOut, total * .45);
+  // what is left at the tip once the taper has run: 0 is a point, .6 is a
+  // nib that is only slightly narrower where it lands
+  const tipIn  = P.tipIn  == null ? 0 : P.tipIn;
+  const tipOut = P.tipOut == null ? 0 : P.tipOut;
   const r = [];
   for (let i = 0; i < n; i++){
     let v = base[i];
-    if (tIn  > .01) v *= easeIn(d[i] / tIn);
-    if (tOut > .01) v *= easeOut((total - d[i]) / tOut);
+    if (tIn  > .01) v *= tipIn  + (1 - tipIn)  * easeIn(d[i] / tIn);
+    if (tOut > .01) v *= tipOut + (1 - tipOut) * easeOut((total - d[i]) / tOut);
     r.push(Math.max(MIN_R, v) + spread);
   }
-  return {pts, r, d, total, tIn, tOut};
+  return {pts, r, d, total, tIn, tOut, tipIn, tipOut};
 }
 
 function tangentAt(pts, i){
@@ -1114,7 +1411,7 @@ function forceRuns(s){
    in points, which is what the bleed layer uses. */
 function outline(s, spread){
   spread = spread || 0;
-  const {pts, r, tIn, tOut} = radii(s, spread);
+  const {pts, r, tIn, tOut, tipIn, tipOut} = radii(s, spread);
   const n = pts.length;
   if (n === 1){
     const rad = Math.max(r[0], s.w * .12 + spread), o = [];
@@ -1148,8 +1445,10 @@ function outline(s, spread){
     L.push(l); R.push(q);
     prevU = u;
   }
-  const endCap   = (tOut > .01) ? [] : arcFrom(L[L.length-1], pts[n-1], -Math.PI, 8);
-  const startCap = (tIn  > .01) ? [] : arcFrom(R[0], pts[0], -Math.PI, 8);
+  // a tip with width left on it still needs rounding off; only a taper that
+  // runs out to nothing is left as a point
+  const endCap   = (tOut > .01 && tipOut < .04) ? [] : arcFrom(L[L.length-1], pts[n-1], -Math.PI, 8);
+  const startCap = (tIn  > .01 && tipIn  < .04) ? [] : arcFrom(R[0], pts[0], -Math.PI, 8);
   return L.concat(endCap, R.slice().reverse(), startCap);
 }
 /* signed angle from a to b, both unit */
@@ -1659,7 +1958,7 @@ let pendingHandle = null, syncT = null, lastSync = 0;
 
 function syncChip(){
   const b = $('#syncBtn');
-  if (!FS_OK || !S.id){ b.hidden = true; return; }
+  if (!FS_OK || !S.id || S.board){ b.hidden = true; return; }
   b.hidden = false;
   if (!S.handle){ b.textContent = 'Sync to file…'; b.title = 'Keep a file in iCloud Drive or Google Drive in step with this document'; b.classList.remove('warn'); return; }
   if (S.syncBlocked){ b.textContent = 'Resume sync'; b.title = 'Chrome needs your go-ahead again to write ' + S.handle.name; b.classList.add('warn'); return; }
@@ -1878,6 +2177,173 @@ async function buildPDF(editable){
             fname: baseName(S.name) + (editable ? ' (nijimi).pdf' : ' (annotated).pdf')};
 }
 
+/* The board export. A board's strokes are in board points with y running
+   down; each page is a window onto that plane, so one transform per page
+   does all the work: shift by the window's corner, scale, flip. Strokes
+   whose bounding box misses the window are skipped rather than clipped —
+   pdf-lib has no clip, and a stroke that crosses a cut simply appears on
+   both pages, which is what you want from a cut sheet anyway. */
+async function buildBoardPDF(opts){
+  const plan = boardPlan(opts);
+  if (!plan) return null;
+  const {PDFDocument, rgb, LineCapStyle, BlendMode, StandardFonts} = window.PDFLib;
+  const doc = await PDFDocument.create();
+  let helv = null, unencodable = 0;
+  const decimate = (poly) => {
+    const out = [poly[0]];
+    for (let i = 1; i < poly.length; i++){
+      const q = poly[i], last = out[out.length-1];
+      if (i === poly.length-1 || Math.hypot(q[0]-last[0], q[1]-last[1]) > .4) out.push(q);
+    }
+    return out;
+  };
+  const list = [];
+  for (const v of S.annots.values()) for (const st of v) list.push(st);
+  const k = plan.k, m = plan.m || 0;
+
+  for (const r of plan.rects){
+    const pg = doc.addPage([plan.pageW, plan.pageH]);
+    /* Two frames. pdf-lib's drawSvgPath draws downward from the origin it is
+       given, so a path wants board points moved and scaled but NOT flipped,
+       with the origin at the top of the page. drawLine and drawText take
+       ordinary PDF points, which do need the flip. */
+    const TS = (x, y) => [(x - r.x)*k + m, (y - r.y)*k + m];
+    const TX = (x, y) => { const q = TS(x, y); return [q[0], plan.pageH - q[1]]; };
+    const map = (poly) => poly.map(q => TS(q[0], q[1]));
+    const ORG = {x:0, y:plan.pageH};
+    const toPath = (poly) => 'M ' + map(poly).map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L ') + ' Z';
+    const toSmooth = (poly) => {
+      const v = map(poly), n = v.length;
+      if (n < 4) return toPath(poly);
+      const mid = (i, j, c) => (v[i][c] + v[j][c]) / 2;
+      let d = 'M ' + mid(n-1,0,0).toFixed(2) + ' ' + mid(n-1,0,1).toFixed(2);
+      for (let i = 0; i < n; i++){
+        const j = (i+1) % n;
+        d += ' Q ' + v[i][0].toFixed(2) + ' ' + v[i][1].toFixed(2) + ' ' +
+             mid(i,j,0).toFixed(2) + ' ' + mid(i,j,1).toFixed(2);
+      }
+      return d + ' Z';
+    };
+    for (const st of list){
+      const bx = strokeBox(st);
+      if (bx && (bx.x1 < r.x || bx.x0 > r.x + r.w || bx.y1 < r.y || bx.y0 > r.y + r.h)) continue;
+      const [cr,cg,cb] = hexRGB(st.color);
+      const col = rgb(cr,cg,cb);
+      if (st.tool === 'text'){
+        if (!helv) helv = await doc.embedFont(StandardFonts.Helvetica);
+        const lines = String(st.text || '').split('\n');
+        const size = st.size * k;
+        for (let i = 0; i < lines.length; i++){
+          if (!lines[i]) continue;
+          // on a board, (x, y) is the TOP-left of the text; the baseline is
+          // 0.8 of a line further down
+          const at0 = TX(st.x, st.y + i*st.size*1.25 + st.size*0.8);
+          const at = {x:at0[0], y:at0[1], size, font:helv, color:col};
+          try{ pg.drawText(lines[i], at); }
+          catch(err){
+            const tidy = lines[i].replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+                                 .replace(/…/g, '...').replace(/[‒-―]/g, '-');
+            try{ pg.drawText(tidy, at); }catch(err2){ unencodable++; }
+          }
+        }
+        continue;
+      }
+      if (st.tool === 'shape'){
+        const w = Math.max(.3, st.w * k);
+        if (st.kind === 'rect' || st.kind === 'ellipse'){
+          pg.drawSvgPath(toPath(shapeOutline(st, 72)),
+            Object.assign({}, ORG, {borderColor:col, borderWidth:w, borderLineCap:LineCapStyle.Round}));
+        } else {
+          const A = TX(st.a[0], st.a[1]), B = TX(st.b[0], st.b[1]);
+          pg.drawLine({start:{x:A[0],y:A[1]}, end:{x:B[0],y:B[1]}, thickness:w, color:col, lineCap:LineCapStyle.Round});
+          if (st.kind === 'arrow'){
+            const ang = Math.atan2(st.b[1]-st.a[1], st.b[0]-st.a[0]), L = Math.max(6, st.w*3.4);
+            for (const d of [-.42, .42]){
+              const E = TX(st.b[0] - L*Math.cos(ang+d), st.b[1] - L*Math.sin(ang+d));
+              pg.drawLine({start:{x:B[0],y:B[1]}, end:{x:E[0],y:E[1]}, thickness:w, color:col, lineCap:LineCapStyle.Round});
+            }
+          }
+        }
+        continue;
+      }
+      if (st.tool === 'hl'){
+        const dpath = 'M ' + map(st.pts).map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L ');
+        pg.drawSvgPath(dpath, Object.assign({}, ORG, {borderColor:col, borderWidth:st.w * k,
+                               borderOpacity:.34, borderLineCap:LineCapStyle.Round, blendMode:BlendMode.Multiply}));
+        continue;
+      }
+      const P = PENS[st.pen] || PENS.fineliner;
+      if (P.bleed) pg.drawSvgPath(toSmooth(decimate(outline(st, P.bleed))), Object.assign({}, ORG, {color:col, opacity:P.bleedA || .1}));
+      if (P.ink && st.pts.length > 1){
+        const LR = outlineLR(st, 0);
+        for (const run of forceRuns(st))
+          pg.drawSvgPath(toSmooth(decimate(outlineRange(LR, run.i, run.j))), Object.assign({}, ORG, {color:col, opacity:run.a}));
+      } else {
+        pg.drawSvgPath(toSmooth(decimate(outline(st, 0))), Object.assign({}, ORG, {color:col, opacity:P.ink ? P.ink[1] : 1}));
+      }
+    }
+  }
+  const out = await doc.save({useObjectStreams:false});
+  return {out, unencodable, pages:plan.rects.length, fname: baseName(S.name) + '.pdf'};
+}
+
+/* ---------------- the export dialog ---------------- */
+const BX = {mode:'one', size:'a4p', margin:24};
+function bxSync(){
+  for (const b of document.querySelectorAll('#bxmode button'))
+    b.setAttribute('aria-pressed', String(b.dataset.mode === BX.mode));
+  for (const b of document.querySelectorAll('#bxsize button'))
+    b.setAttribute('aria-pressed', String(b.dataset.size === BX.size));
+  $('#bxsizerow').hidden = BX.mode === 'one';
+  const plan = boardPlan(BX);
+  S.board.plan = plan;
+  redrawBoard();
+  const info = $('#bxinfo');
+  if (!plan){ info.textContent = 'There is nothing on the board yet.'; $('#bxgo').disabled = true; return; }
+  $('#bxgo').disabled = false;
+  const n = plan.rects.length;
+  let txt = n + (n === 1 ? ' page' : ' pages');
+  if (n > 1) txt += ' — ' + plan.cols + ' across, ' + plan.rows + ' down';
+  if (plan.mode === 'one') txt += ' · ' + Math.round(plan.pageW) + ' × ' + Math.round(plan.pageH) + ' pt, the size of what you drew';
+  else if (plan.k < .999) txt += ' · scaled to ' + Math.round(plan.k*100) + '%';
+  else txt += ' · actual size';
+  info.textContent = txt;
+}
+function bxOpen(){
+  if (!S.board) return;
+  if (!boardBBox(0)){ toast('Nothing drawn yet.'); return; }
+  $('#boardx').hidden = false;
+  bxSync();
+}
+function bxClose(){
+  $('#boardx').hidden = true;
+  if (S.board){ S.board.plan = null; redrawBoard(); boardPreview(null); }
+}
+for (const b of document.querySelectorAll('#bxmode button'))
+  b.addEventListener('click', ()=>{ BX.mode = b.dataset.mode; bxSync(); });
+for (const b of document.querySelectorAll('#bxsize button'))
+  b.addEventListener('click', ()=>{ BX.size = b.dataset.size; bxSync(); });
+$('#bxcancel').addEventListener('click', bxClose);
+$('#boardx').addEventListener('pointerdown', e => { if (e.target === $('#boardx')) bxClose(); });
+$('#bxgo').addEventListener('click', async ()=>{
+  const btn = $('#bxgo'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Flattening…';
+  try{
+    const res = await buildBoardPDF(BX);
+    if (!res){ toast('Nothing drawn yet.'); return; }
+    if (S.downloads === undefined) S.downloads = await (window.claude && window.claude.use ? window.claude.use('downloads') : null);
+    if (S.downloads && S.downloads.save) await S.downloads.save({filename:res.fname, data:res.out});
+    else download(res.out, res.fname);
+    bxClose();
+    toast('Saved ' + res.fname + ' — ' + res.pages + (res.pages === 1 ? ' page' : ' pages') +
+          (res.unencodable ? ', but ' + res.unencodable + ' text line(s) had characters the built-in font cannot write' : ''),
+          res.unencodable ? 7000 : 3000);
+  }catch(e){
+    if (e && e.code === 'declined') toast('Export cancelled.');
+    else { console.error(e); toast('Export failed: ' + (e && (e.message || e.code) || 'unknown'), 5000); }
+  }finally{ btn.disabled = false; btn.textContent = label; }
+});
+
 function download(bytes, fname){
   const url = URL.createObjectURL(new Blob([bytes], {type:'application/pdf'}));
   const a = document.createElement('a');
@@ -1887,6 +2353,7 @@ function download(bytes, fname){
 }
 
 async function exportPDF(editable){
+  if (S.board){ bxOpen(); return; }
   if (!S.bytes) return;
   let n = 0; for (const [,v] of S.annots) n += v.length;
   if (!n){ toast('Nothing drawn yet.'); return; }
@@ -2068,12 +2535,15 @@ function buildSwatches(){
   box.appendChild(add);
 }
 function goPage(n){
+  if (S.board) return;
   const p = S.pages[Math.max(1, Math.min(S.pages.length, n)) - 1];
   if (p) $('#scroller').scrollTo({top:p.el.offsetTop - 16, behavior:'smooth'});
 }
 
 $('#openBtn').addEventListener('click', ()=>$('#file').click());
 $('#openBtn2').addEventListener('click', ()=>$('#file').click());
+$('#boardBtn').addEventListener('click', newBoard);
+$('#boardBtn2').addEventListener('click', newBoard);
 $('#file').addEventListener('change', e => { pickFile(e.target.files[0]); e.target.value = ''; });
 $('#exportBtn').addEventListener('click', ()=>exportPDF(false));
 $('#saveWork').addEventListener('click', ()=>exportPDF(true));
@@ -2093,7 +2563,10 @@ $('#pageno').addEventListener('change', ()=>goPage(+$('#pageno').value || 1));
 $('#pageno').addEventListener('keydown', e => { if (e.key === 'Enter'){ goPage(+e.target.value || 1); e.target.blur(); } });
 $('#zin').addEventListener('click', ()=>{ S.fit = false; applyZoom(S.zoom * 1.25); });
 $('#zout').addEventListener('click', ()=>{ S.fit = false; applyZoom(S.zoom / 1.25); });
-$('#zfit').addEventListener('click', ()=>{ S.fit = true; applyZoom(fitZoom()); });
+$('#zfit').addEventListener('click', ()=>{
+  if (S.board){ boardFit(); return; }
+  S.fit = true; applyZoom(fitZoom());
+});
 $('#size').addEventListener('input', e => {
   const v = +e.target.value;
   if (S.tool === 'hl') S.hlSize = v;
@@ -2104,13 +2577,24 @@ for (const b of document.querySelectorAll('.tool[data-tool]')) b.addEventListene
 
 $('#scroller').addEventListener('scroll', schedule, {passive:true});
 $('#scroller').addEventListener('wheel', e => {
+  if (S.board){
+    e.preventDefault();
+    const r = $('#scroller').getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) zoomBoard(S.zoom * (e.deltaY < 0 ? 1.08 : 1/1.08), {x:e.clientX-r.left, y:e.clientY-r.top});
+    else panBoard(e.deltaX, e.deltaY);
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey) || !S.pages.length) return;
   e.preventDefault(); S.fit = false;
   const r = $('#scroller').getBoundingClientRect();
   applyZoom(S.zoom * (e.deltaY < 0 ? 1.08 : 1/1.08), {y: e.clientY - r.top});
 }, {passive:false});
 
-window.addEventListener('resize', ()=>{ if (S.pages.length && S.fit) applyZoom(fitZoom()); else schedule(); });
+window.addEventListener('resize', ()=>{
+  if (S.board) sizeBoard();
+  else if (S.pages.length && S.fit) applyZoom(fitZoom());
+  else schedule();
+});
 
 const drop = $('#drop');
 for (const ev of ['dragenter','dragover']) document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); });
@@ -2120,6 +2604,7 @@ document.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTrans
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName || '');
   const mod = e.metaKey || e.ctrlKey;
+  if (e.key === 'Escape' && !$('#boardx').hidden){ e.preventDefault(); bxClose(); return; }
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); exportPDF(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'o'){ e.preventDefault(); $('#file').click(); return; }
@@ -2168,8 +2653,11 @@ window.addEventListener('beforeunload', e => {
 /* test hook for automated checks: load bytes without the file picker */
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
 window.__nijimi = {S, save, exportPDF, buildPDF, open, sha, backupLibrary, restoreLibrary,
+                   newBoard, openBoard, boardPlan, buildBoardPDF, boardBBox, boardFit,
+                   panBoard, zoomBoard, redrawBoard, bxOpen, bxClose, BX, strokeBox,
                    drawTabs, switchTo, closeDoc, showStart, setRail, saveSession, restoreSession,
                    applyZoom, fitZoom, buildSwatches, addColor, removeColor, toggleFullscreen, setPaper,
+                   setTool, outline, radii, prepStroke, PENS,
                    zipWrite, zipRead, writeSync, pullSync, queueSync, syncChip, FS_OK, get, put};
 
 buildSwatches(); buildPens(); buildKinds(); setTool('pen'); refreshHistory(); drawRecents();

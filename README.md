@@ -4,6 +4,8 @@ A PDF annotator that runs entirely in the browser. Pressure-, speed- and
 tilt-sensitive pens, typed notes and shapes, flattened back into the PDF
 as vector paths on export.
 
+Or a whiteboard: a canvas with no edges, cut into pages on export.
+
 滲み — the way ink spreads into paper.
 
 ## Running it
@@ -30,6 +32,38 @@ in front reopens where you left it. Only ids and names are written down,
 and each is checked against storage first — anything you have since
 removed is quietly dropped from the strip. Close everything and a reload
 lands on the start screen, as it should.
+
+## Whiteboard
+
+**Board** in the top bar, **New whiteboard** on the start screen, or the ▢
+beside the tab strip. It behaves like any other document — its own tab, its
+own ink in storage, restored on reload — but there is no PDF behind it and
+no edge to reach.
+
+It is not a huge canvas. The canvas is exactly the size of the window; the
+viewport is an offset and a scale, and panning moves the offset. That is
+what makes it boundless: a canvas big enough to feel infinite would be
+hundreds of megabytes at any useful zoom, while this is a few numbers.
+
+Two fingers (or a scroll wheel) move around, ⌘-scroll zooms at the cursor,
+the hand tool drags, **Fit** brings everything you have drawn back into
+view. Board points run with y downward, like the screen; the flip into PDF
+space happens only at export.
+
+### Exporting a board
+
+**Export PDF** opens a sheet with three ways to cut it, and draws the cuts
+on the board behind the sheet so you can see what you will get:
+
+| | |
+|---|---|
+| One page | a single page the size of what you drew, whatever that is |
+| Split, actual size | A4 or Letter pages tiled over the board, ink at its real size |
+| Fit the width, then split | scaled so the whole width lands on one page, then tiled downward |
+
+A stroke that crosses a cut is drawn whole on both pages rather than
+clipped, so it bleeds a little past the margin on each — which is what you
+want if you are taping the sheets back together.
 
 ## How a stroke is built
 
@@ -100,8 +134,8 @@ is hidden there.
 
 | | |
 |---|---|
-| Fountain | pressure and tilt, with a soft bleed at the edges |
-| Fineliner | crisp, near-constant width |
+| Fountain | a Pilot Kakuno M as the reference: a firm steel round nib, so the line barely swells with pressure — the character is in the wet edge and the short tapers, not in width |
+| Fineliner | crisp and near-constant, with a slight taper on and off so it is not perfectly digital |
 | Pencil | 0.6 mm lead, 3B–4B: pressure changes tone, not width |
 | Brush | wide dynamic range, long tapers |
 

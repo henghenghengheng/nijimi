@@ -95,6 +95,37 @@ rebuilt around them. In order of how the ink is made:
 7. **Filling.** The closed outline is drawn as quadratics through the
    midpoints of its edges, on canvas and in the exported PDF alike.
 
+### The faint chisel on the fountain pen
+
+A Kakuno has a round nib and no factory stub, so in principle it writes the
+same width in every direction. In practice it does not quite, and the reason
+is not the grind: pressing spreads the two tines, and tines can only spread
+**across the slit**. So the width pressure adds lands on one axis. A stroke
+running along the slit picks it up in full; a stroke running across it hardly
+at all. The slit lies along the pen, which for a right-handed grip points up
+and slightly right, so the fat direction is the downstroke.
+
+`chisel` is the fraction of the pressure-driven width that is made
+directional (`NIB_DEG` is the direction that writes widest). At `.45` the
+fountain pen measures 1.13× between its widest and narrowest axis at full
+pressure and 1.04× at a light touch — present on some strokes, absent on
+others, never a stub. The isotropic part of the width is untouched, and every
+other pen has `chisel` 0, which measures dead flat at all twelve angles
+tested.
+
+Worth recording: an attempt to *measure* this off a published writing sample
+of the same nib did not work. Running the same distance-transform analysis on
+the printed labels in the image — type, which should show little or nothing —
+reported a **larger** anisotropy (1.30×) than the pen samples did (1.08× and
+1.19×). The method was measuring itself. The model above comes from the
+mechanism, not from that data.
+
+## Help
+
+A `?` in the bottom-right of the start screen opens the documentation, and so
+does the `?` key. It lives inside the start screen, so it is gone the moment a
+document is open and never sits over a page.
+
 Bleed is a spread in points under the stroke, not a scale factor. As a
 scale factor it put a grey copy 55% wider underneath, which reads as a
 drop shadow rather than ink in paper.
@@ -134,7 +165,7 @@ is hidden there.
 
 | | |
 |---|---|
-| Fountain | a Pilot Kakuno M as the reference: a firm steel round nib, so the line barely swells with pressure — the character is in the wet edge and the short tapers, not in width |
+| Fountain | a Pilot Kakuno M as the reference: a firm steel round nib, so the line barely swells with pressure — the character is in the wet edge, the short tapers and a faint directional grain (below) |
 | Fineliner | crisp and near-constant, with a slight taper on and off so it is not perfectly digital |
 | Pencil | 0.6 mm lead, 3B–4B: pressure changes tone, not width |
 | Brush | wide dynamic range, long tapers |

@@ -161,7 +161,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .drop h1{font:600 24px/1.2 var(--font-display);margin:0 0 6px;text-wrap:balance}
 .drop p{margin:0 auto 18px;color:var(--fg-dim);max-width:46ch}
 .hint{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:12.5px;color:var(--fg-dim)}
-.hint kbd{font:inherit;font-size:11.5px;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
+.hint kbd,.helpbody kbd{font:inherit;font-size:11.5px;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
 .recents{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .recents h2{margin:0;padding:11px 14px;font:600 11px/1 var(--font-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--fg-dim);border-bottom:1px solid var(--line)}
 .rec{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);width:100%;text-align:left}
@@ -215,6 +215,31 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .startbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 /* the sheet sits low, so the dashed page rectangles it is describing stay
    in sight behind it */
+#helpBtn{position:fixed;right:18px;bottom:18px;width:34px;height:34px;border-radius:50%;
+  border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);
+  font:600 15px/1 var(--font-ui);cursor:pointer;z-index:40;
+  box-shadow:0 2px 10px rgba(0,0,0,.08);transition:color .15s,border-color .15s,transform .15s}
+#helpBtn:hover{color:var(--accent);border-color:var(--accent);transform:translateY(-1px)}
+#help{position:fixed;inset:0;z-index:70;background:rgba(20,18,14,.34);
+  display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(2px)}
+#help .sheet{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  width:100%;max-width:680px;max-height:100%;display:flex;flex-direction:column;
+  box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.helphead{display:flex;align-items:center;gap:12px;padding:16px 18px 14px 22px;border-bottom:1px solid var(--line)}
+.helphead h2{margin:0;flex:1;font-size:15px;letter-spacing:-.01em}
+.helpbody{overflow:auto;padding:4px 22px 24px;font-size:13px;line-height:1.62;color:var(--fg)}
+.helpbody h3{margin:22px 0 6px;font:600 11px/1 var(--font-ui);letter-spacing:.09em;
+  text-transform:uppercase;color:var(--accent)}
+.helpbody p{margin:0 0 9px}
+.helpbody dl{margin:4px 0 10px}
+.helpbody dt{font-weight:600;margin-top:9px}
+.helpbody dd{margin:1px 0 0;color:var(--fg-dim)}
+.helpbody code{font-size:12px;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+.helpbody .dim{color:var(--fg-dim);font-weight:400}
+.helpbody .small{font-size:12px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+table.keys{border-collapse:collapse;margin:2px 0 10px}
+table.keys td{padding:3px 14px 3px 0;vertical-align:baseline;color:var(--fg-dim)}
+table.keys td:first-child{white-space:nowrap;color:var(--fg)}
 #boardx{position:fixed;inset:0;z-index:60;background:rgba(20,18,14,.14);
   display:flex;align-items:flex-end;justify-content:center;padding:20px}
 #boardx .sheet{background:var(--surface);border:1px solid var(--line);border-radius:14px;
@@ -335,9 +360,128 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
           <button class="btn" id="openSyncBtn" type="button" hidden>Open a synced file&#8230;</button>
         </div>
       </div>
+      <button id="helpBtn" type="button" title="What this does (?)" aria-haspopup="dialog">?</button>
     </div>
 
     <div id="scroller" hidden><div id="pagesEl"></div></div>
+
+    <div id="help" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helph">
+        <div class="helphead">
+          <h2 id="helph">Nijimi &#8212; what everything does</h2>
+          <button class="btn icon" id="helpx" type="button" title="Close (Esc)">&#10005;</button>
+        </div>
+        <div class="helpbody">
+
+          <h3>The pens</h3>
+          <p>Four of them, and the differences are in how width answers to
+          pressure, speed and tilt &#8212; not in the colour.</p>
+          <dl>
+            <dt>Fountain</dt><dd>A Pilot Kakuno with a medium nib as the
+              reference: a firm steel round nib, so the line barely swells.
+              Pressing spreads the two tines, and tines can only spread across
+              the slit, so the little width pressure does add lands on one axis
+              &#8212; downstrokes pick it up, cross-strokes hardly do. That is
+              the faint chisel you may notice on some strokes. There is a soft
+              wet edge under the ink.</dd>
+            <dt>Fineliner</dt><dd>Near-constant width, with a short taper on and
+              off so it does not look printed.</dd>
+            <dt>Pencil</dt><dd>0.6&#8239;mm lead in a 3B&#8211;4B grade. Pressure
+              changes the tone, not the width, because that is what a lead does.</dd>
+            <dt>Brush</dt><dd>Wide dynamic range and long tapers. The one pen
+              where speed matters as much as pressure.</dd>
+          </dl>
+          <p>A mouse or a finger has no pressure, so strokes come out at a
+          steady middling width. The pens are built for a tablet.</p>
+
+          <h3>Tools</h3>
+          <p>Pen, highlighter, eraser, hand, text and shapes, down the rail.
+          The eraser removes whole strokes, not parts of them &#8212; the ink is
+          vector, so half a stroke is not a thing. The highlighter is drawn in
+          multiply mode so overlaps do not stack up into mud.</p>
+
+          <h3>Keys</h3>
+          <table class="keys">
+            <tr><td><kbd>1</kbd>&#8202;&#8211;&#8202;<kbd>6</kbd></td><td>tools; <kbd>1</kbd> again cycles the pens</td></tr>
+            <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>size down and up</td></tr>
+            <tr><td><kbd>&#8679;</kbd></td><td>hold to constrain a shape</td></tr>
+            <tr><td><kbd>&#8984;</kbd><kbd>Z</kbd></td><td>undo &#183; <kbd>&#8984;</kbd><kbd>&#8679;</kbd><kbd>Z</kbd> redo</td></tr>
+            <tr><td><kbd>&#8984;</kbd><kbd>S</kbd></td><td>export &#183; <kbd>&#8984;</kbd><kbd>&#8679;</kbd><kbd>S</kbd> editable copy</td></tr>
+            <tr><td><kbd>&#8984;</kbd><kbd>O</kbd></td><td>open a PDF</td></tr>
+            <tr><td><kbd>F</kbd></td><td>full screen &#183; <kbd>Esc</kbd> back</td></tr>
+            <tr><td><kbd>&#8984;</kbd>&#8202;scroll</td><td>zoom at the pointer</td></tr>
+          </table>
+
+          <h3>Documents and tabs</h3>
+          <p>Open as many PDFs as you like; each gets a tab. Only the one in
+          front is held in memory, which is why switching takes a moment on a
+          long document. The strip survives a reload &#8212; ids and names are
+          written down and checked against storage, so anything you have since
+          removed is quietly dropped rather than erroring.</p>
+
+          <h3>Whiteboard</h3>
+          <p><b>Board</b> in the top bar, or the &#9634; beside the tabs. A
+          canvas with no edges. It is not a huge canvas: the canvas is the size
+          of the window and the viewport is just an offset and a scale, so
+          panning is arithmetic and nothing is allocated for what you are not
+          looking at.</p>
+          <p>Two fingers or a scroll wheel move around, <kbd>&#8984;</kbd>&#8202;scroll
+          zooms at the cursor, the hand tool drags, <b>Fit</b> brings your work
+          back into view. Export offers one page the size of what you drew,
+          A4/Letter pages tiled at actual size, or scaled so the whole width
+          lands on one page and then tiled downward. The cuts are drawn on the
+          board before you commit. A stroke crossing a cut appears whole on both
+          pages rather than clipped, so it bleeds a little past each margin
+          &#8212; which is what you want if you are taping sheets together.</p>
+
+          <h3>Colours</h3>
+          <p>Four pen colours and four highlighter colours to start. The dashed
+          <b>+</b> mixes another in the system picker; it joins whichever set
+          the current tool belongs to, up to twelve each. Right-click a mixed
+          colour to remove it. Mixed colours live in this browser, not in the
+          document, so a PDF you send carries the ink and not the palette.</p>
+
+          <h3>Paper and layout</h3>
+          <p>Washi or sumi. The first visit follows the system setting; after
+          that the choice is yours and stays put. The four-way switch moves the
+          tool rail to any edge. Below 620&#8239;px wide the rail is always along
+          the bottom, in thumb reach, and the switch is hidden.</p>
+
+          <h3>Where your work lives</h3>
+          <p>PDFs and ink are stored in this browser's IndexedDB, on this device
+          only. Nothing is uploaded, ever. Storage is per-origin, so documents
+          opened on one host do not appear on another &#8212; and clearing website
+          data erases the lot, which is what the three ways out are for:</p>
+          <dl>
+            <dt>Editable export <span class="dim">&#8984;&#8679;S</span></dt>
+            <dd>An ordinary annotated PDF anywhere else, carrying two
+              attachments: the strokes with their pressure intact, and the
+              document before any ink. Reopened here, every stroke is live
+              again. Costs about twice the file size.</dd>
+            <dt>Synced working file <span class="dim">Chrome and Edge</span></dt>
+            <dd>Points the document at a file you choose &#8212; put it in iCloud
+              Drive or Google Drive &#8212; and rewrites it as you draw. The other
+              machine opens the same file and picks up whichever side is newer.
+              Safari has no <code>showSaveFilePicker</code>, so the control is
+              hidden there.</dd>
+            <dt>Library backup</dt>
+            <dd>Writes every stored document and its ink into one
+              <code>.nijimi</code> file, a plain uncompressed zip. Restore merges
+              it back, keeping whichever copy of each document's ink is newer.</dd>
+          </dl>
+
+          <h3>Export</h3>
+          <p>Ink, shapes and text go into the PDF as vector paths and real text,
+          so the page's own content stays selectable and the ink stays sharp at
+          any zoom. The built-in Helvetica has no CJK glyphs, so typed Japanese
+          stays in the app rather than exporting as <code>?</code>; the toast
+          says so when it happens. Handwriting is unaffected.</p>
+
+          <p class="dim small">Nijimi runs entirely in your browser. pdf.js draws
+          the pages, pdf-lib writes the export, and there is no server.</p>
+        </div>
+      </div>
+    </div>
 
     <div id="boardx" hidden>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bxh">
@@ -1188,8 +1332,10 @@ async function render(p){
    tapering like a flex nib. The wetness is the small bleed, not line
    variation. */
 const PENS = {
+  // A Pilot Kakuno M: a firm steel round nib. `chisel` is not a stub grind —
+  // see nibAxis below for what it actually models.
   fountain : {label:'Fountain',  w:1.6, gamma:.85, velo:.12, tilt:.10, bleed:.15, bleedA:.09, grain:0,
-              taperIn:1.6, taperOut:2.6, tipIn:.62, tipOut:.5,  min:.74},
+              taperIn:1.6, taperOut:2.6, tipIn:.62, tipOut:.5,  min:.74, chisel:.45},
   fineliner: {label:'Fineliner', w:1.4, gamma:1,   velo:.06, tilt:0,   bleed:0,   grain:0,
               taperIn:1.2, taperOut:2.0, tipIn:.62, tipOut:.48, min:.84},
   // 0.6 mm lead in a 3B-4B grade: the width is the lead, so it barely moves;
@@ -1258,6 +1404,24 @@ function shapeOutline(s, steps){
      now, in points, not a scale factor.
 */
 const MIN_R = .08;
+/* A round nib still has a faint grain to it, and it is not a grind: pressing
+   spreads the two tines, and they can only spread ACROSS the slit. So the
+   width pressure adds appears on one axis only — strokes running along the
+   slit pick it up in full, strokes running across it hardly at all. The slit
+   lies along the pen, which for a right-handed grip points up and slightly
+   right, so the fat direction is the downstroke.
+
+   `chisel` is the fraction of the pressure-driven width that is directional.
+   At .45 with the fountain pen's range that is about 13% between the two axes
+   at full pressure and ~3% at a light touch: present on some strokes, absent
+   on others, never a stub. The isotropic part of the width is untouched.
+
+   Measuring this off a published writing sample did NOT work: the same test
+   run on printed type, which should show nothing, reported a bigger effect
+   than the pen did, so the method was measuring itself. This is modelled from
+   the mechanism, not fitted to data. */
+const NIB_DEG = 105;                       // travel direction that writes widest
+const NIB = [-Math.sin(NIB_DEG*Math.PI/180), Math.cos(NIB_DEG*Math.PI/180)];  // across the slit
 const easeIn  = t => (t < 0 ? 0 : t > 1 ? 1 : t) * (2 - (t < 0 ? 0 : t > 1 ? 1 : t));
 const easeOut = t => { t = (t < 0 ? 0 : t > 1 ? 1 : t) - 1; return t*t*t + 1; };
 const pressOf = q => (q[2] == null ? .5 : q[2]);
@@ -1320,8 +1484,18 @@ function radii(s, spread){
   for (let i = 1; i < n; i++) d[i] = d[i-1] + Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
   const total = d[n-1] || 0;
   const base = [];
-  for (let i = 0; i < n; i++)
-    base.push(w * .5 * (P.min + (1 - P.min) * Math.min(1.3, pressOf(pts[i]))));
+  const ch = P.chisel || 0;
+  for (let i = 0; i < n; i++){
+    const f = Math.min(1.3, pressOf(pts[i]));
+    let v = w * .5 * (P.min + (1 - P.min) * f);
+    if (ch && n > 1){
+      const t = tangentAt(pts, i);
+      // how much of the tines' spread lies across the direction of travel
+      const k = Math.abs(NIB[0]*t[1] - NIB[1]*t[0]);
+      v -= ch * (w * .5 * (1 - P.min) * f) * (1 - k);
+    }
+    base.push(v);
+  }
   const lim = Math.max(.05, w * .22);            // points of radius per point travelled
   for (let i = 1; i < n; i++){
     const m = (d[i]-d[i-1]) * lim + .01;
@@ -2323,6 +2497,14 @@ for (const b of document.querySelectorAll('#bxmode button'))
   b.addEventListener('click', ()=>{ BX.mode = b.dataset.mode; bxSync(); });
 for (const b of document.querySelectorAll('#bxsize button'))
   b.addEventListener('click', ()=>{ BX.size = b.dataset.size; bxSync(); });
+/* The help panel. The ? that opens it lives inside the start screen, so it
+   goes away by itself once a document is open and never sits over the page. */
+function helpOpen(){ $('#help').hidden = false; $('#helpx').focus(); }
+function helpClose(){ $('#help').hidden = true; }
+$('#helpBtn').addEventListener('click', helpOpen);
+$('#helpx').addEventListener('click', helpClose);
+$('#help').addEventListener('pointerdown', e => { if (e.target === $('#help')) helpClose(); });
+
 $('#bxcancel').addEventListener('click', bxClose);
 $('#boardx').addEventListener('pointerdown', e => { if (e.target === $('#boardx')) bxClose(); });
 $('#bxgo').addEventListener('click', async ()=>{
@@ -2604,7 +2786,9 @@ document.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTrans
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName || '');
   const mod = e.metaKey || e.ctrlKey;
+  if (e.key === 'Escape' && !$('#help').hidden){ e.preventDefault(); helpClose(); return; }
   if (e.key === 'Escape' && !$('#boardx').hidden){ e.preventDefault(); bxClose(); return; }
+  if (e.key === '?' && $('#help').hidden && !$('#start').hidden){ e.preventDefault(); helpOpen(); return; }
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); exportPDF(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'o'){ e.preventDefault(); $('#file').click(); return; }
@@ -2653,7 +2837,7 @@ window.addEventListener('beforeunload', e => {
 /* test hook for automated checks: load bytes without the file picker */
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
 window.__nijimi = {S, save, exportPDF, buildPDF, open, sha, backupLibrary, restoreLibrary,
-                   newBoard, openBoard, boardPlan, buildBoardPDF, boardBBox, boardFit,
+                   helpOpen, helpClose, newBoard, openBoard, boardPlan, buildBoardPDF, boardBBox, boardFit,
                    panBoard, zoomBoard, redrawBoard, bxOpen, bxClose, BX, strokeBox,
                    drawTabs, switchTo, closeDoc, showStart, setRail, saveSession, restoreSession,
                    applyZoom, fitZoom, buildSwatches, addColor, removeColor, toggleFullscreen, setPaper,

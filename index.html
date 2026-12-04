@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nijimi</title>
+<title>Nijimi — handwritten PDF markup</title>
+<meta name="description" content="Mark up PDFs by hand with a pressure-sensitive pen, then export the ink back into the file.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
 /* Layout: fixed top bar + left tool rail, scrolling page column between them. */
@@ -50,8 +53,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));
   padding-top:calc(8px + env(safe-area-inset-top,0px));
   background:var(--surface);border-bottom:1px solid var(--line);z-index:5;flex-wrap:wrap}
-.brand{font:600 15px/1 var(--font-display);letter-spacing:-.01em;display:flex;align-items:center;gap:7px;padding-right:4px}
-.brand i{width:9px;height:9px;border-radius:50%;background:var(--accent);display:block}
+.brand{display:flex;align-items:center;gap:8px;padding-right:4px}
+.mark{width:19px;height:19px;flex:0 0 auto;display:block}
+.brand .name{font:600 15px/1 var(--font-display);letter-spacing:.005em;display:flex;align-items:baseline;gap:5px}
+/* The kanji is set in a mincho face so it reads as brush-cut, not UI. */
+.jp{font:400 11px/1 "Hiragino Mincho ProN","Yu Mincho",YuMincho,"Songti SC",serif;
+  color:var(--fg-dim);letter-spacing:.06em;transform:translateY(-.5px)}
+.lockup{display:flex;flex-direction:column;align-items:center;gap:10px;margin:0 0 18px}
+.lockup .mark{width:46px;height:46px}
+.lockup .name{font:600 22px/1 var(--font-display);letter-spacing:.01em;gap:7px}
+.lockup .jp{font-size:14px}
 .docname{font-weight:500;max-width:30ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
 .spacer{flex:1 1 auto;min-width:0}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);white-space:nowrap}
@@ -132,6 +143,20 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .seg button:hover{color:var(--fg)}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+/* The two paper buttons carry their own paper, so the choice is visible
+   rather than described: washi is the warm sheet, sumi is the ink. These
+   grounds are fixed on purpose — they must not follow the current theme. */
+.seg button[data-paper="washi"]{background:#F6F3EC;color:#4A463E}
+.seg button[data-paper="sumi"]{background:#17160F;color:#E8E6E0}
+.seg button[data-paper="washi"]:hover{color:#0E0D0C}
+.seg button[data-paper="sumi"]:hover{color:#FFFFFF}
+/* Chosen: the accent becomes a bar under the swatch, so the paper still shows. */
+.seg button[data-paper="washi"],.seg button[data-paper="sumi"]{position:relative}
+.seg button[data-paper="washi"][aria-pressed="true"]{background:#F6F3EC;color:#0E0D0C}
+.seg button[data-paper="sumi"][aria-pressed="true"]{background:#17160F;color:#FFFFFF}
+.seg button[data-paper="washi"][aria-pressed="true"]::after,
+.seg button[data-paper="sumi"][aria-pressed="true"]::after{content:"";position:absolute;
+  left:0;right:0;bottom:0;height:3px;background:var(--accent)}
 
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom,0px));
   background:var(--fg);color:var(--bg);padding:9px 15px;border-radius:999px;font-size:13px;
@@ -154,7 +179,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <body>
 <div id="app">
   <header id="bar">
-    <div class="brand"><i></i>Nijimi</div>
+    <div class="brand" title="Nijimi 滋み — the way ink spreads into paper"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滋み</span></span></div>
     <button class="btn" id="openBtn">Open PDF</button>
     <span class="docname" id="docname"></span>
     <div class="spacer"></div>
@@ -203,8 +228,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div id="start">
       <div class="startcard">
         <div class="drop" id="drop">
-          <h1>Ink that behaves like ink</h1>
-          <p>Drop a PDF here, or open one. Four pens that answer to pressure, speed and tilt &#8212; <em>nijimi</em> is the way ink spreads into paper. Strokes, typed notes and shapes stay vector and export back into the file.</p>
+          <div class="brand lockup"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滋み</span></span></div>
+          <h1>Mark up PDFs by hand, then export the ink back into the file</h1>
+          <p>Drop a PDF here, or open one. Four pressure-sensitive pens, a highlighter, typed notes and shapes &#8212; all vector, all still editable the next time you open it. <em>Nijimi</em> is the way ink spreads into paper.</p>
           <button class="btn primary" id="openBtn2">Open a PDF</button>
           <div class="hint" style="margin-top:16px">
             <span><kbd>1</kbd>&#8202;–&#8202;<kbd>6</kbd> tools</span>

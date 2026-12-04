@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nijimi — handwritten PDF markup</title>
-<meta name="description" content="Mark up PDFs by hand with a pressure-sensitive pen, then export the ink back into the file.">
+<title>Nijimi — a PDF annotator for pen and tablet</title>
+<meta name="description" content="A PDF annotator for pen and tablet. Write, highlight and mark up in the browser.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
@@ -79,6 +79,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #pageno{width:3.2em;text-align:right;background:none;border:0;color:var(--fg);font:inherit;font-variant-numeric:tabular-nums}
 #pageno:focus{outline:1px solid var(--accent);border-radius:4px}
 
+/* ---------- open documents ---------- */
+#tabs{display:flex;align-items:stretch;flex:0 0 auto;background:var(--surface-2);
+  border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;z-index:4}
+.tab{display:flex;align-items:center;gap:7px;padding:7px 9px 7px 13px;border-right:1px solid var(--line);
+  color:var(--fg-dim);max-width:240px;white-space:nowrap;position:relative;font-size:13px;flex:0 0 auto}
+.tab .tnm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tab:hover{color:var(--fg);background:var(--surface)}
+.tab[aria-selected="true"]{background:var(--bg);color:var(--fg)}
+.tab[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--accent)}
+.tab .x{width:19px;height:19px;border-radius:5px;display:grid;place-items:center;font-size:11px;flex:0 0 auto;opacity:.55}
+.tab .x:hover{background:var(--line);opacity:1}
+.tab .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+#tabadd{padding:0 13px;color:var(--fg-dim);font-size:17px;line-height:1;flex:0 0 auto}
+#tabadd:hover{color:var(--fg);background:var(--surface)}
+
 /* ---------- body ---------- */
 #main{flex:1 1 auto;display:flex;min-height:0}
 #rail{flex:0 0 auto;width:62px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;
@@ -93,6 +108,26 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
 #size{writing-mode:vertical-lr;direction:rtl;width:22px;height:92px;accent-color:var(--accent)}
 .railnote{font-size:10px;color:var(--fg-dim);text-align:center;letter-spacing:.04em;text-transform:uppercase}
+
+/* The rail can sit on any edge. Left is the default; right only flips the
+   main axis, top and bottom lay the same controls out along a row. Below
+   620px the rail is docked to the bottom whatever this says — see the
+   media query at the end of this sheet. */
+:root[data-rail="right"] #main{flex-direction:row-reverse}
+:root[data-rail="right"] #rail{border-right:0;border-left:1px solid var(--line)}
+:root[data-rail="top"] #main{flex-direction:column}
+:root[data-rail="bottom"] #main{flex-direction:column-reverse}
+:root[data-rail="top"] #rail,:root[data-rail="bottom"] #rail{
+  width:auto;flex-direction:row;align-items:center;gap:8px;padding:6px 10px;
+  overflow-x:auto;overflow-y:hidden;border-right:0}
+:root[data-rail="top"] #rail{border-bottom:1px solid var(--line)}
+:root[data-rail="bottom"] #rail{border-top:1px solid var(--line)}
+:root[data-rail="top"] .railsep,:root[data-rail="bottom"] .railsep{width:1px;height:26px;margin:0 2px}
+:root[data-rail="top"] .swatches,:root[data-rail="bottom"] .swatches{grid-template-columns:repeat(4,1fr)}
+:root[data-rail="top"] #size,:root[data-rail="bottom"] #size{writing-mode:horizontal-tb;direction:ltr;width:90px;height:22px}
+:root[data-rail="top"] .railnote,:root[data-rail="bottom"] .railnote{margin-left:2px}
+.seg button svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.4}
+.seg button svg .fill{fill:currentColor;stroke:none}
 
 #scroller{flex:1 1 auto;overflow:auto;padding:22px 0 60px;scroll-behavior:auto;overscroll-behavior:contain}
 #pagesEl{display:flex;flex-direction:column;align-items:center;gap:20px;min-width:0;padding:0 16px}
@@ -172,6 +207,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #size{writing-mode:horizontal-tb;direction:ltr;width:72px;height:22px;align-self:center}
   .railnote{display:none}
   #scroller{padding-bottom:80px}
+  /* The rail is docked to the bottom on a narrow screen whatever the
+     setting says, so the setting itself is not offered here. */
+  #railpos{display:none !important}
+  :root[data-rail] #main{flex-direction:row}
   .docname{max-width:14ch}
 }
 </style>
@@ -200,10 +239,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <button type="button" data-paper="washi" aria-pressed="false">Washi</button>
       <button type="button" data-paper="sumi" aria-pressed="false">Sumi</button>
     </div>
+    <div class="seg" id="railpos" role="group" aria-label="Toolbar position" hidden>
+      <button type="button" data-rail="left" title="Toolbar on the left" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="2.4"/><rect class="fill" x="2" y="2" width="3.6" height="12" rx="1"/></svg></button>
+      <button type="button" data-rail="top" title="Toolbar on top" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="2.4"/><rect class="fill" x="2" y="2" width="12" height="3.6" rx="1"/></svg></button>
+      <button type="button" data-rail="bottom" title="Toolbar at the bottom" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="2.4"/><rect class="fill" x="2" y="10.4" width="12" height="3.6" rx="1"/></svg></button>
+      <button type="button" data-rail="right" title="Toolbar on the right" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="2.4"/><rect class="fill" x="10.4" y="2" width="3.6" height="12" rx="1"/></svg></button>
+    </div>
+    <button class="btn" id="closeBtn" hidden type="button" title="Close this document (its ink is already saved)">Close</button>
     <button class="btn" id="syncBtn" hidden type="button">Sync to file…</button>
     <button class="btn" id="saveWork" hidden title="A PDF that Nijimi can reopen with every stroke still editable (⇧⌘S)">Save editable</button>
     <button class="btn primary" id="exportBtn" hidden>Export PDF</button>
   </header>
+
+  <div id="tabs" hidden role="tablist" aria-label="Open documents"></div>
 
   <div id="main">
     <nav id="rail" hidden aria-label="Tools">
@@ -229,7 +277,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <div class="startcard">
         <div class="drop" id="drop">
           <div class="brand lockup"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滋み</span></span></div>
-          <h1>Mark up PDFs by hand, then export the ink back into the file</h1>
+          <h1>A PDF annotator for pen and tablet</h1>
           <p>Drop a PDF here, or open one. Four pressure-sensitive pens, a highlighter, typed notes and shapes &#8212; all vector, all still editable the next time you open it. <em>Nijimi</em> is the way ink spreads into paper.</p>
           <button class="btn primary" id="openBtn2">Open a PDF</button>
           <div class="hint" style="margin-top:16px">
@@ -294,7 +342,8 @@ const S = {
   undo:[], redo:[],
   downloads:undefined,
   dirty:false,
-  handle:null, syncBlocked:false, syncedAt:0
+  handle:null, syncBlocked:false, syncedAt:0,
+  open:[]                // [{id, name, scroll}] — the documents this session has open
 };
 const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -501,6 +550,79 @@ async function drawRecents(){
   }
 }
 
+/* ---------------- open documents ----------------
+   One document is live at a time: S holds it. The others are remembered by
+   id and name only, since the bytes and the ink are already in IndexedDB —
+   switching re-opens from there rather than keeping several PDFs in memory.
+*/
+function drawTabs(){
+  const bar = $('#tabs');
+  bar.textContent = '';
+  if (!S.open.length){ bar.hidden = true; return; }
+  bar.hidden = false;
+  for (const t of S.open){
+    const b = document.createElement('button');
+    b.className = 'tab'; b.type = 'button'; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(t.id === S.id));
+    b.title = t.name;
+    const nm = document.createElement('span'); nm.className = 'tnm'; nm.textContent = baseName(t.name);
+    const x = document.createElement('span'); x.className = 'x'; x.textContent = '\u2715'; x.title = 'Close';
+    b.append(nm, x);
+    b.addEventListener('click', e => {
+      if (e.target === x){ e.stopPropagation(); closeDoc(t.id); } else switchTo(t.id);
+    });
+    bar.appendChild(b);
+  }
+  const add = document.createElement('button');
+  add.id = 'tabadd'; add.type = 'button'; add.title = 'Open another PDF'; add.textContent = '+';
+  add.addEventListener('click', ()=>$('#file').click());
+  bar.appendChild(add);
+}
+
+async function switchTo(id, force){
+  if (!force && id === S.id) return;
+  const cur = S.open.filter(t => t.id === S.id)[0];
+  if (cur) cur.scroll = $('#scroller').scrollTop;
+  if (S.dirty) await save();
+  const rec = await get('files', id);
+  if (!rec || !rec.bytes){
+    toast('That document is no longer stored in this browser.');
+    S.open = S.open.filter(t => t.id !== id); drawTabs(); return;
+  }
+  await open(new Uint8Array(rec.bytes), rec.name, id);
+  const t = S.open.filter(x => x.id === id)[0];
+  if (t && t.scroll) $('#scroller').scrollTop = t.scroll;
+}
+
+async function closeDoc(id){
+  id = id || S.id;
+  if (!id) return;
+  const i = S.open.map(t => t.id).indexOf(id);
+  if (i >= 0) S.open.splice(i, 1);
+  if (id === S.id){
+    if (S.dirty) await save();
+    const next = S.open[i] || S.open[i-1];
+    S.id = null;
+    if (next) await switchTo(next.id, true); else showStart();
+  }
+  drawTabs();
+}
+
+/* Back to the start screen with nothing live. The ink is already in storage,
+   so this throws away only the rendered pages. */
+function showStart(){
+  if (S.pdf){ try{ S.pdf.destroy(); }catch(e){} }
+  S.pdf = null; S.bytes = null; S.id = null; S.name = '';
+  S.pages = []; S.annots = new Map(); S.undo = []; S.redo = [];
+  S.handle = null; S.syncBlocked = false; S.syncedAt = 0; S.dirty = false;
+  $('#pagesEl').textContent = '';
+  $('#scroller').hidden = true; $('#start').hidden = false; $('#rail').hidden = true;
+  $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true;
+  $('#saveWork').hidden = true; $('#railpos').hidden = true; $('#closeBtn').hidden = true;
+  $('#docname').textContent = '';
+  syncChip(); drawTabs(); drawRecents();
+}
+
 /* ---------------- opening ---------------- */
 async function sha(bytes){
   try{
@@ -520,6 +642,8 @@ async function pickFile(file){
 
 async function open(bytes, name, id){
   toast('Opening ' + name + '…', 1400);
+  if (S.id && S.id !== id && S.dirty) await save();
+  if (S.pdf){ try{ S.pdf.destroy(); }catch(e){} S.pdf = null; }
   S.bytes = bytes; S.name = name; S.id = id;
   S.annots = new Map(); S.undo = []; S.redo = []; S.pages = [];
   S.handle = null; S.syncBlocked = false; S.syncedAt = 0;
@@ -531,8 +655,9 @@ async function open(bytes, name, id){
     toast('Could not read that PDF: ' + (e && e.message ? e.message : 'unknown error'), 5000);
     S.pdf = null; S.bytes = null; S.id = null; S.pages = [];
     $('#scroller').hidden = true; $('#start').hidden = false; $('#rail').hidden = true;
-    $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true; $('#saveWork').hidden = true; $('#syncBtn').hidden = true;
-    $('#docname').textContent = ''; drawRecents(); return;
+    $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true; $('#saveWork').hidden = true;
+    $('#syncBtn').hidden = true; $('#railpos').hidden = true; $('#closeBtn').hidden = true;
+    $('#docname').textContent = ''; drawTabs(); drawRecents(); return;
   }
   // An editable copy saved by Nijimi carries the clean document and the strokes
   // inside it. Open the clean one instead and put the strokes back live.
@@ -547,7 +672,7 @@ async function open(bytes, name, id){
       const here = await get('ink', sid);
       const fileNewer = !here || !here.updated || (side.updated || 0) > here.updated;
       if (fileNewer) await put('ink', {id:sid, pages:side.pages, updated:side.updated || Date.now()});
-      S.pdf.destroy && S.pdf.destroy();
+      S.pdf.destroy && S.pdf.destroy(); S.pdf = null;
       await open(src, side.name ? side.name + '.pdf' : baseName(name) + '.pdf', sid);
       toast(fileNewer
         ? 'Opened the editable copy \u2014 every stroke is live again.'
@@ -580,7 +705,11 @@ async function open(bytes, name, id){
 
   $('#start').hidden = true; $('#scroller').hidden = false; $('#rail').hidden = false;
   $('#pagegrp').hidden = false; $('#zoomgrp').hidden = false; $('#exportBtn').hidden = false; $('#saveWork').hidden = false;
-  $('#docname').textContent = name;
+  $('#railpos').hidden = false; $('#closeBtn').hidden = false;
+  $('#docname').textContent = '';
+  const tab = S.open.filter(t => t.id === id)[0];
+  if (tab) tab.name = name; else S.open.push({id, name, scroll:0});
+  drawTabs();
   $('#pagecount').textContent = '/ ' + S.pdf.numPages;
   S.fit = true; applyZoom(fitZoom());
   const prev = await get('files', id);
@@ -1491,6 +1620,23 @@ function setPaper(v, save){
   if (save !== false){ try{ localStorage.setItem('nijimi-paper', v); }catch(e){} }
 }
 for (const b of document.querySelectorAll('#paper button')) b.addEventListener('click', ()=>setPaper(b.dataset.paper));
+
+/* Which edge the tool rail sits on. Changing it changes how much width the
+   page has, so the fitted zoom is recomputed. */
+function setRail(v, save){
+  if (['top','bottom','left','right'].indexOf(v) < 0) v = 'left';
+  document.documentElement.setAttribute('data-rail', v);
+  for (const b of document.querySelectorAll('#railpos button'))
+    b.setAttribute('aria-pressed', String(b.dataset.rail === v));
+  if (save !== false){ try{ localStorage.setItem('nijimi-rail', v); }catch(e){} }
+  if (S.pages.length){ if (S.fit) applyZoom(fitZoom()); else schedule(); }
+}
+for (const b of document.querySelectorAll('#railpos button')) b.addEventListener('click', ()=>setRail(b.dataset.rail));
+(function(){
+  let v = 'left';
+  try{ v = localStorage.getItem('nijimi-rail') || 'left'; }catch(e){}
+  setRail(v, false);
+})();
 (function(){
   let v = 'auto';
   try{ v = localStorage.getItem('nijimi-paper') || 'auto'; }catch(e){}
@@ -1580,6 +1726,7 @@ $('#file').addEventListener('change', e => { pickFile(e.target.files[0]); e.targ
 $('#exportBtn').addEventListener('click', ()=>exportPDF(false));
 $('#saveWork').addEventListener('click', ()=>exportPDF(true));
 $('#syncBtn').addEventListener('click', linkSync);
+$('#closeBtn').addEventListener('click', ()=>closeDoc());
 $('#openSyncBtn').addEventListener('click', openSynced);
 if (FS_OK) $('#openSyncBtn').hidden = false;
 $('#backupBtn').addEventListener('click', backupLibrary);
@@ -1662,6 +1809,7 @@ window.addEventListener('beforeunload', e => { if (S.dirty){ save(); } });
 /* test hook for automated checks: load bytes without the file picker */
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
 window.__nijimi = {S, save, exportPDF, buildPDF, open, sha, backupLibrary, restoreLibrary,
+                   drawTabs, switchTo, closeDoc, showStart, setRail,
                    zipWrite, zipRead, writeSync, pullSync, queueSync, syncChip, FS_OK, get, put};
 
 buildSwatches(); buildPens(); buildKinds(); setTool('pen'); refreshHistory(); drawRecents();

@@ -15,6 +15,25 @@ Opening it as a `file://` URL mostly works, but the browser withholds
 `crypto.subtle` outside a secure context, so documents are identified by
 a weaker fallback key. Serve it over HTTPS for normal use.
 
+## Working with several documents
+
+Open as many PDFs as you like: each gets a tab under the top bar. Tabs
+switch documents; the ✕ on a tab, or **Close** in the bar, closes one.
+Closing never discards anything — the ink is already in storage, and the
+document stays in the recent list.
+
+Only the active document is held in memory. Switching re-opens the other
+one from storage, which is why a switch takes a moment on a long PDF.
+
+Tabs last for the session. After a reload, reopen from the recent list.
+
+## Where the toolbar sits
+
+The four-way switch in the top bar moves the tool rail to the top, bottom,
+left or right edge, and the choice is remembered. Below 620px wide the
+rail is always docked along the bottom, within thumb reach, so the switch
+is hidden there.
+
 ## Pens
 
 | | |

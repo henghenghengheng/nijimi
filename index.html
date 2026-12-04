@@ -172,6 +172,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <button type="button" data-paper="washi" aria-pressed="false">Washi</button>
       <button type="button" data-paper="sumi" aria-pressed="false">Sumi</button>
     </div>
+    <button class="btn" id="saveWork" hidden title="A PDF that Nijimi can reopen with every stroke still editable (⇧⌘S)">Save editable</button>
     <button class="btn primary" id="exportBtn" hidden>Export PDF</button>
   </header>
 
@@ -366,9 +367,31 @@ async function open(bytes, name, id){
     toast('Could not read that PDF: ' + (e && e.message ? e.message : 'unknown error'), 5000);
     S.pdf = null; S.bytes = null; S.id = null; S.pages = [];
     $('#scroller').hidden = true; $('#start').hidden = false; $('#rail').hidden = true;
-    $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true;
+    $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true; $('#saveWork').hidden = true;
     $('#docname').textContent = ''; drawRecents(); return;
   }
+  // An editable copy saved by Nijimi carries the clean document and the strokes
+  // inside it. Open the clean one instead and put the strokes back live.
+  let att = null;
+  try{ att = await S.pdf.getAttachments(); }catch(e){ att = null; }
+  if (att && att['nijimi-source.pdf'] && att['nijimi.json']){
+    let side = null;
+    try{ side = JSON.parse(new TextDecoder().decode(att['nijimi.json'].content)); }catch(e){}
+    if (side && side.pages){
+      const src = new Uint8Array(att['nijimi-source.pdf'].content);
+      const sid = await sha(src);
+      const here = await get('ink', sid);
+      const fileNewer = !here || !here.updated || (side.updated || 0) > here.updated;
+      if (fileNewer) await put('ink', {id:sid, pages:side.pages, updated:side.updated || Date.now()});
+      S.pdf.destroy && S.pdf.destroy();
+      await open(src, side.name ? side.name + '.pdf' : baseName(name) + '.pdf', sid);
+      toast(fileNewer
+        ? 'Opened the editable copy \u2014 every stroke is live again.'
+        : 'Opened it, but this browser already had newer ink for that document, so that is what you see.', 4200);
+      return;
+    }
+  }
+
   const saved = await get('ink', id);
   if (saved && saved.pages){
     for (const k of Object.keys(saved.pages)) S.annots.set(+k, saved.pages[k]);
@@ -392,7 +415,7 @@ async function open(bytes, name, id){
   }
 
   $('#start').hidden = true; $('#scroller').hidden = false; $('#rail').hidden = false;
-  $('#pagegrp').hidden = false; $('#zoomgrp').hidden = false; $('#exportBtn').hidden = false;
+  $('#pagegrp').hidden = false; $('#zoomgrp').hidden = false; $('#exportBtn').hidden = false; $('#saveWork').hidden = false;
   $('#docname').textContent = name;
   $('#pagecount').textContent = '/ ' + S.pdf.numPages;
   S.fit = true; applyZoom(fitZoom());
@@ -1033,15 +1056,18 @@ async function save(){
 }
 
 /* ---------------- export ---------------- */
+function baseName(n){ return n.replace(/\.pdf$/i,'').replace(/ \((nijimi|annotated)\)$/,''); }
 function hexRGB(hex){
   const h = hex.replace('#','');
   return [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255];
 }
-async function exportPDF(){
+async function exportPDF(editable){
   if (!S.bytes) return;
   let n = 0; for (const [,v] of S.annots) n += v.length;
   if (!n){ toast('Nothing drawn yet.'); return; }
-  const btn = $('#exportBtn'); btn.disabled = true; btn.textContent = 'Flattening…';
+  const btn = editable ? $('#saveWork') : $('#exportBtn');
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = editable ? 'Packing…' : 'Flattening…';
   try{
     const {PDFDocument, rgb, LineCapStyle, BlendMode, StandardFonts} = window.PDFLib;
     let helv = null, unencodable = 0;
@@ -1119,11 +1145,25 @@ async function exportPDF(){
         }
       }
     }
+    // An editable copy carries two attachments: the strokes themselves, and the
+    // document as it was before any ink. Re-opened here, Nijimi draws the clean
+    // source and puts the strokes back live, so nothing is ever drawn twice.
+    if (editable){
+      const pages = {};
+      for (const [k, v] of S.annots) if (v.length) pages[k] = v;
+      const side = new TextEncoder().encode(JSON.stringify(
+        {app:'nijimi', v:1, name:baseName(S.name), updated:Date.now(), pages}));
+      await doc.attach(side, 'nijimi.json',
+        {mimeType:'application/json', description:'Nijimi strokes — editable'});
+      await doc.attach(S.bytes.slice(0), 'nijimi-source.pdf',
+        {mimeType:'application/pdf', description:'The document before any ink'});
+    }
     const out = await doc.save({useObjectStreams:false});
-    const fname = S.name.replace(/\.pdf$/i,'') + ' (annotated).pdf';
+    const fname = baseName(S.name) + (editable ? ' (nijimi).pdf' : ' (annotated).pdf');
+    const grew = editable ? ' \u00b7 ' + Math.round(out.length/1024) + ' KB, about twice the original: it carries the clean document inside it' : '';
     const msg = unencodable
       ? 'Saved ' + fname + ' \u2014 but ' + unencodable + ' text line(s) use characters the built-in PDF font has no glyphs for (Japanese, for example). They are still in the app, not in the export.'
-      : 'Saved ' + fname;
+      : 'Saved ' + fname + grew;
     if (S.downloads === undefined) S.downloads = await (window.claude && window.claude.use ? window.claude.use('downloads') : null);
     if (S.downloads && S.downloads.save){
       await S.downloads.save({filename:fname, data:out});      // inside claude.ai
@@ -1141,7 +1181,7 @@ async function exportPDF(){
     if (e && e.code === 'declined') toast('Export cancelled.');
     else { console.error(e); toast('Export failed: ' + (e && (e.message || e.code) || 'unknown'), 5000); }
   }finally{
-    btn.disabled = false; btn.textContent = 'Export PDF';
+    btn.disabled = false; btn.textContent = label;
   }
 }
 
@@ -1239,7 +1279,8 @@ function goPage(n){
 $('#openBtn').addEventListener('click', ()=>$('#file').click());
 $('#openBtn2').addEventListener('click', ()=>$('#file').click());
 $('#file').addEventListener('change', e => { pickFile(e.target.files[0]); e.target.value = ''; });
-$('#exportBtn').addEventListener('click', exportPDF);
+$('#exportBtn').addEventListener('click', ()=>exportPDF(false));
+$('#saveWork').addEventListener('click', ()=>exportPDF(true));
 $('#undo').addEventListener('click', undo);
 $('#redo').addEventListener('click', redo);
 $('#prev').addEventListener('click', ()=>goPage((+$('#pageno').value || 1) - 1));
@@ -1276,7 +1317,7 @@ document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName || '');
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-  if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); exportPDF(); return; }
+  if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); exportPDF(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'o'){ e.preventDefault(); $('#file').click(); return; }
   if (typing || mod) return;
   const k = e.key;
@@ -1316,6 +1357,7 @@ window.addEventListener('beforeunload', e => { if (S.dirty){ save(); } });
 
 /* test hook for automated checks: load bytes without the file picker */
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
+window.__nijimi = {S, save, exportPDF, open, sha};
 
 buildSwatches(); buildPens(); buildKinds(); setTool('pen'); refreshHistory(); drawRecents();
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { S.downloads = d; }).catch(()=>{ S.downloads = null; });

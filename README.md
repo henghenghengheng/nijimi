@@ -25,7 +25,11 @@ document stays in the recent list.
 Only the active document is held in memory. Switching re-opens the other
 one from storage, which is why a switch takes a moment on a long PDF.
 
-Tabs last for the session. After a reload, reopen from the recent list.
+The strip survives a reload: the tabs come back and the document you had
+in front reopens where you left it. Only ids and names are written down,
+and each is checked against storage first — anything you have since
+removed is quietly dropped from the strip. Close everything and a reload
+lands on the start screen, as it should.
 
 ## Where the toolbar sits
 

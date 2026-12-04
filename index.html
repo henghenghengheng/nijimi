@@ -579,6 +579,33 @@ function drawTabs(){
   bar.appendChild(add);
 }
 
+/* The strip survives a reload: only ids and names are written down, and
+   they are checked against storage before any of them is believed. */
+const SESSION_KEY = 'nijimi-session';
+function saveSession(){
+  try{
+    localStorage.setItem(SESSION_KEY, JSON.stringify({v:1, active:S.id,
+      open:S.open.map(t => ({id:t.id, name:t.name, scroll:Math.round(t.scroll || 0)}))}));
+  }catch(e){}
+}
+async function restoreSession(){
+  let st = null;
+  try{ st = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }catch(e){}
+  if (!st || !st.open || !st.open.length) return false;
+  const have = {};
+  for (const f of await all('files')) have[f.id] = true;
+  const open = st.open.filter(t => t && have[t.id]);
+  if (!open.length){ S.open = []; saveSession(); return false; }
+  S.open = open.map(t => ({id:t.id, name:t.name, scroll:t.scroll || 0}));
+  drawTabs();
+  const want = have[st.active] ? st.active : S.open[0].id;
+  await switchTo(want, true);
+  if (open.length < st.open.length)
+    toast('Reopened what is still stored here \u2014 ' + (st.open.length - open.length) +
+          ' of the documents you had open ' + (st.open.length - open.length === 1 ? 'is' : 'are') + ' gone.', 4200);
+  return true;
+}
+
 async function switchTo(id, force){
   if (!force && id === S.id) return;
   const cur = S.open.filter(t => t.id === S.id)[0];
@@ -592,6 +619,7 @@ async function switchTo(id, force){
   await open(new Uint8Array(rec.bytes), rec.name, id);
   const t = S.open.filter(x => x.id === id)[0];
   if (t && t.scroll) $('#scroller').scrollTop = t.scroll;
+  saveSession();
 }
 
 async function closeDoc(id){
@@ -605,7 +633,7 @@ async function closeDoc(id){
     S.id = null;
     if (next) await switchTo(next.id, true); else showStart();
   }
-  drawTabs();
+  drawTabs(); saveSession();
 }
 
 /* Back to the start screen with nothing live. The ink is already in storage,
@@ -620,7 +648,7 @@ function showStart(){
   $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true;
   $('#saveWork').hidden = true; $('#railpos').hidden = true; $('#closeBtn').hidden = true;
   $('#docname').textContent = '';
-  syncChip(); drawTabs(); drawRecents();
+  syncChip(); drawTabs(); drawRecents(); saveSession();
 }
 
 /* ---------------- opening ---------------- */
@@ -709,7 +737,7 @@ async function open(bytes, name, id){
   $('#docname').textContent = '';
   const tab = S.open.filter(t => t.id === id)[0];
   if (tab) tab.name = name; else S.open.push({id, name, scroll:0});
-  drawTabs();
+  drawTabs(); saveSession();
   $('#pagecount').textContent = '/ ' + S.pdf.numPages;
   S.fit = true; applyZoom(fitZoom());
   const prev = await get('files', id);
@@ -1804,15 +1832,21 @@ document.addEventListener('keydown', e => {
   else if (k === 'PageDown' || k === 'ArrowRight') goPage((+$('#pageno').value||1)+1);
   else if (k === 'PageUp' || k === 'ArrowLeft') goPage((+$('#pageno').value||1)-1);
 });
-window.addEventListener('beforeunload', e => { if (S.dirty){ save(); } });
+window.addEventListener('beforeunload', e => {
+  if (S.dirty) save();
+  const cur = S.open.filter(t => t.id === S.id)[0];
+  if (cur) cur.scroll = $('#scroller').scrollTop;
+  saveSession();
+});
 
 /* test hook for automated checks: load bytes without the file picker */
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
 window.__nijimi = {S, save, exportPDF, buildPDF, open, sha, backupLibrary, restoreLibrary,
-                   drawTabs, switchTo, closeDoc, showStart, setRail,
+                   drawTabs, switchTo, closeDoc, showStart, setRail, saveSession, restoreSession,
                    zipWrite, zipRead, writeSync, pullSync, queueSync, syncChip, FS_OK, get, put};
 
 buildSwatches(); buildPens(); buildKinds(); setTool('pen'); refreshHistory(); drawRecents();
+restoreSession().catch(e => console.warn('could not reopen the last session', e));
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { S.downloads = d; }).catch(()=>{ S.downloads = null; });
 })();
 </script>

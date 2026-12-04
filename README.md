@@ -126,10 +126,20 @@ mechanism, not from that data.
 A favicon is read at 16px, where the lockup's `r=7.4` core came out as a four
 pixel speck on a near-white tile — the file was loading fine, it just looked
 like an empty tab. The core is now `r=15` with two stronger bleed rings, which
-holds its shape down to 16px. `favicon.ico` carries 16/32/48 for Safari and
-for anything that asks for `/favicon.ico` without reading the markup. The top
-bar draws its mark at 19px and uses the heavier drawing too; the 46px lockup
-on the start screen keeps the fine one.
+holds its shape down to 16px. The top bar draws its mark at 19px and uses the heavier drawing too; the 46px
+lockup on the start screen keeps the fine one.
+
+There is deliberately **no SVG favicon link**. With one declared, Safari
+showed its grey letter placeholder for the page even though a `.ico` and a
+32px `.png` were declared after it — which rules out "Safari takes the last
+link" and leaves the SVG as the cause: it either cannot use one or prefers one
+and then fails. The icons are `icon-32.png`, `favicon.ico` (16/32/48),
+`icon-192.png`, `apple-touch-icon.png` at 180, and `mask-icon.svg` for pinned
+tabs. `icon.svg` survives in the web manifest, where it is harmless.
+
+Every icon href carries `?v=`. That is not decoration: a browser's favicon
+store is keyed by icon URL and is not cleared by a hard reload, so an icon it
+has already decided is blank stays blank until the URL changes.
 
 ## Help
 

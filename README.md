@@ -31,6 +31,30 @@ and each is checked against storage first — anything you have since
 removed is quietly dropped from the strip. Close everything and a reload
 lands on the start screen, as it should.
 
+## Colours
+
+Four pen colours and four highlighter colours to start with. The dashed
+`+` at the end of the swatches mixes another one in the system colour
+picker: it joins whichever set the current tool belongs to, and is kept
+in this browser (up to twelve of each). Right-click a mixed colour to
+remove it.
+
+Mixed colours belong to you, not to the document — they are stored in
+`localStorage`, so a PDF you send someone carries the ink, not the
+palette.
+
+## Full screen
+
+**F**, or the expand button in the bar. Esc comes back. The whole app
+goes, rail included, and the fitted zoom is recalculated for the larger
+window.
+
+## Paper
+
+Washi or sumi, and nothing else. The first visit takes its cue from the
+system's light/dark setting; after that the choice is yours and stays
+put, whatever the system does.
+
 ## Where the toolbar sits
 
 The four-way switch in the top bar moves the tool rail to the top, bottom,

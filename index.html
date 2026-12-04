@@ -70,6 +70,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .libline{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg-dim)}
 .libline span{flex:1 1 220px;min-width:0}
 .btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+.btn.icon{padding:6px 8px}
+.btn.icon svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.icon svg .cmp{display:none}
+:root[data-fs="1"] .btn.icon svg .exp{display:none}
+:root[data-fs="1"] .btn.icon svg .cmp{display:block}
 .btn.warn{border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:500}
 .group{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2)}
@@ -106,6 +111,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .swatches{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 0}
 .sw{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);box-shadow:0 0 0 0 var(--accent);transition:box-shadow .12s}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
+.sw.add{display:grid;place-items:center;position:relative;overflow:hidden;background:none;
+  border-style:dashed;color:var(--fg-dim);font-size:13px;line-height:1;padding:0;cursor:pointer}
+.sw.add:hover{color:var(--accent);border-color:var(--accent)}
+.sw.add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;border:0;cursor:pointer}
+.sw.custom{border-color:var(--fg-dim)}
 #size{writing-mode:vertical-lr;direction:rtl;width:22px;height:92px;accent-color:var(--accent)}
 .railnote{font-size:10px;color:var(--fg-dim);text-align:center;letter-spacing:.04em;text-transform:uppercase}
 
@@ -235,7 +245,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <button id="zfit" title="Fit width">Fit</button>
     </div>
     <div class="seg" id="paper" role="group" aria-label="Paper">
-      <button type="button" data-paper="auto" aria-pressed="true">Auto</button>
       <button type="button" data-paper="washi" aria-pressed="false">Washi</button>
       <button type="button" data-paper="sumi" aria-pressed="false">Sumi</button>
     </div>
@@ -245,6 +254,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <button type="button" data-rail="bottom" title="Toolbar at the bottom" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="2.4"/><rect class="fill" x="2" y="10.4" width="12" height="3.6" rx="1"/></svg></button>
       <button type="button" data-rail="right" title="Toolbar on the right" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.6" y="1.6" width="12.8" height="12.8" rx="2.4"/><rect class="fill" x="10.4" y="2" width="3.6" height="12" rx="1"/></svg></button>
     </div>
+    <button class="btn icon" id="fsBtn" type="button" title="Full screen (F)" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="exp" d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/><path class="cmp" d="M9 4v5H4M15 20v-5h5M20 9h-5V4M4 15h5v5"/></svg>
+    </button>
     <button class="btn" id="closeBtn" hidden type="button" title="Close this document (its ink is already saved)">Close</button>
     <button class="btn" id="syncBtn" hidden type="button">Sync to file…</button>
     <button class="btn" id="saveWork" hidden title="A PDF that Nijimi can reopen with every stroke still editable (⇧⌘S)">Save editable</button>
@@ -287,6 +299,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
             <span><kbd>&#8679;</kbd> straight shapes</span>
             <span><kbd>&#8984;</kbd>scroll zoom</span>
             <span><kbd>&#8984;</kbd><kbd>S</kbd> export</span>
+            <span><kbd>F</kbd> full screen</span>
           </div>
         </div>
         <div class="recents" id="recents" hidden>
@@ -550,6 +563,32 @@ async function drawRecents(){
   }
 }
 
+/* ---------------- full screen ----------------
+   The whole app goes full screen, rail and all; Esc comes back. Safari still
+   wants the webkit- spelling. */
+function fullscreenOn(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen(){
+  const el = document.documentElement;
+  if (fullscreenOn()){
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(()=>{});
+  } else {
+    const go = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!go){ toast('This browser will not let a page go full screen.', 3000); return; }
+    Promise.resolve(go.call(el)).catch(e => toast('Full screen was refused: ' + (e && e.message || 'unknown'), 3000));
+  }
+}
+function fsChanged(){
+  const on = fullscreenOn();
+  document.documentElement.setAttribute('data-fs', on ? '1' : '0');
+  const b = $('#fsBtn');
+  b.setAttribute('aria-pressed', String(on));
+  b.title = on ? 'Leave full screen (F or Esc)' : 'Full screen (F)';
+  if (S.pages.length){ if (S.fit) applyZoom(fitZoom()); else schedule(); }
+}
+document.addEventListener('fullscreenchange', fsChanged);
+document.addEventListener('webkitfullscreenchange', fsChanged);
+
 /* ---------------- open documents ----------------
    One document is live at a time: S holds it. The others are remembered by
    id and name only, since the bytes and the ink are already in IndexedDB —
@@ -765,10 +804,28 @@ function fitZoom(){
   const avail = $('#scroller').clientWidth - 44;
   return Math.max(.2, Math.min(4, avail / maxW));
 }
+/* Zoom keeps whatever you were looking at under the same point of the
+   screen. The place is remembered as a page and a fraction down that page,
+   not as a scroll offset: the gaps and padding between pages do not scale
+   with the zoom, so a proportional guess drifts by a page or more on a long
+   document. With no anchor (the +/- buttons, Fit, a window resize) the
+   reference point is the top of the viewport. */
 function applyZoom(z, anchor){
   commitText();
   const sc = $('#scroller');
-  const before = anchor ? (sc.scrollTop + anchor.y) / Math.max(S.zoom, .0001) : 0;
+  const ay = anchor ? anchor.y : 0;
+  const target = sc.scrollTop + ay;
+  let keep = null;
+  for (const p of S.pages){
+    const top = p.el.offsetTop, h = p.el.offsetHeight || 1;
+    if (target < top + h){ keep = {p, f:(target - top) / h}; break; }
+  }
+  if (!keep && S.pages.length){
+    const last = S.pages[S.pages.length - 1];
+    keep = {p:last, f:(target - last.el.offsetTop) / (last.el.offsetHeight || 1)};
+  }
+  if (keep) keep.f = Math.max(-1, Math.min(2, keep.f));
+
   S.zoom = Math.max(.2, Math.min(5, z));
   $('#zlabel').textContent = Math.round(S.zoom * 100) + '%';
   for (const p of S.pages){
@@ -777,7 +834,11 @@ function applyZoom(z, anchor){
     if (p.task){ try{ p.task.cancel(); }catch(e){} p.task = null; }
     p.rendered = false; p.sh.hidden = false;
   }
-  if (anchor) sc.scrollTop = before * S.zoom - anchor.y;
+  if (keep){
+    // read back after the relayout so the unscaled gaps are accounted for
+    const to = keep.p.el.offsetTop + keep.f * (keep.p.el.offsetHeight || 1) - ay;
+    sc.scrollTop = Math.max(0, to);
+  }
   schedule();
 }
 
@@ -1642,8 +1703,8 @@ async function exportPDF(editable){
 
 /* ---------------- paper ---------------- */
 function setPaper(v, save){
-  const root = document.documentElement;
-  if (v === 'auto') root.removeAttribute('data-paper'); else root.setAttribute('data-paper', v);
+  if (v !== 'sumi') v = 'washi';
+  document.documentElement.setAttribute('data-paper', v);
   for (const b of document.querySelectorAll('#paper button')) b.setAttribute('aria-pressed', String(b.dataset.paper === v));
   if (save !== false){ try{ localStorage.setItem('nijimi-paper', v); }catch(e){} }
 }
@@ -1666,9 +1727,15 @@ for (const b of document.querySelectorAll('#railpos button')) b.addEventListener
   setRail(v, false);
 })();
 (function(){
-  let v = 'auto';
-  try{ v = localStorage.getItem('nijimi-paper') || 'auto'; }catch(e){}
-  setPaper(['auto','washi','sumi'].indexOf(v) < 0 ? 'auto' : v, false);
+  // No "auto": the first visit takes its cue from the system, after that the
+  // choice is the user's and stays put.
+  let v = null;
+  try{ v = localStorage.getItem('nijimi-paper'); }catch(e){}
+  if (v !== 'washi' && v !== 'sumi'){
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    v = dark ? 'sumi' : 'washi';
+  }
+  setPaper(v, false);
 })();
 
 /* ---------------- UI wiring ---------------- */
@@ -1726,13 +1793,46 @@ function setTool(t){
   const active = (t === 'hl') ? S.hlColor : S.penColor;
   for (const b of document.querySelectorAll('.sw')) b.setAttribute('aria-pressed', String(b.dataset.c === active));
 }
+/* The eight built-in colours, plus any the user has mixed. Customs live in
+   localStorage, not in the document, so they follow the person rather than
+   the file. */
+let CUSTOM = {pen:[], hl:[]};
+(function(){
+  try{
+    const v = JSON.parse(localStorage.getItem('nijimi-colors') || 'null');
+    if (v && Array.isArray(v.pen) && Array.isArray(v.hl)) CUSTOM = v;
+  }catch(e){}
+})();
+function saveCustom(){ try{ localStorage.setItem('nijimi-colors', JSON.stringify(CUSTOM)); }catch(e){} }
+function addColor(c, kind){
+  c = String(c || '').toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(c)) return;
+  const known = PALETTE.filter(p => p[1] === kind).map(p => p[0]).concat(CUSTOM[kind]);
+  if (known.indexOf(c) < 0){
+    CUSTOM[kind].push(c);
+    if (CUSTOM[kind].length > 12) CUSTOM[kind].shift();
+    saveCustom();
+    toast('Added ' + c + ' \u2014 right-click a mixed colour to remove it.', 3400);
+  }
+  if (kind === 'hl') S.hlColor = c; else S.penColor = c;
+  buildSwatches();
+  setTool(kind === 'hl' ? 'hl' : ((S.tool === 'text' || S.tool === 'shape') ? S.tool : 'pen'));
+}
+function removeColor(c, kind){
+  CUSTOM[kind] = CUSTOM[kind].filter(x => x !== c);
+  saveCustom(); buildSwatches(); setTool(S.tool);
+  toast('Removed ' + c, 1800);
+}
 function buildSwatches(){
   const box = $('#swatches');
-  for (const [c, kind] of PALETTE){
+  box.textContent = '';
+  const list = PALETTE.concat(
+    CUSTOM.pen.map(c => [c, 'pen', true]), CUSTOM.hl.map(c => [c, 'hl', true]));
+  for (const [c, kind, custom] of list){
     const b = document.createElement('button');
     b.className = 'sw'; b.type = 'button'; b.dataset.c = c; b.dataset.k = kind;
     b.style.background = c; b.title = (kind === 'hl' ? 'Highlighter ' : 'Pen ') + c;
-    b.setAttribute('aria-pressed', String(c === S.penColor));
+    b.setAttribute('aria-pressed', String(c === (kind === 'hl' ? S.hlColor : S.penColor)));
     b.addEventListener('click', ()=>{
       if (b.dataset.k === 'hl'){ S.hlColor = c; setTool('hl'); }
       else {
@@ -1740,8 +1840,22 @@ function buildSwatches(){
         setTool((S.tool === 'text' || S.tool === 'shape') ? S.tool : 'pen');
       }
     });
+    if (custom){
+      b.classList.add('custom');
+      b.title += ' (mixed \u2014 right-click to remove)';
+      b.addEventListener('contextmenu', e => { e.preventDefault(); removeColor(c, kind); });
+    }
     box.appendChild(b);
   }
+  // Mix another one. The native picker opens over the swatch itself.
+  const add = document.createElement('label');
+  add.className = 'sw add'; add.title = 'Mix a colour for the current tool';
+  add.append('+');
+  const inp = document.createElement('input');
+  inp.type = 'color'; inp.value = S.tool === 'hl' ? S.hlColor : S.penColor;
+  inp.addEventListener('change', ()=>addColor(inp.value, S.tool === 'hl' ? 'hl' : 'pen'));
+  add.appendChild(inp);
+  box.appendChild(add);
 }
 function goPage(n){
   const p = S.pages[Math.max(1, Math.min(S.pages.length, n)) - 1];
@@ -1755,6 +1869,7 @@ $('#exportBtn').addEventListener('click', ()=>exportPDF(false));
 $('#saveWork').addEventListener('click', ()=>exportPDF(true));
 $('#syncBtn').addEventListener('click', linkSync);
 $('#closeBtn').addEventListener('click', ()=>closeDoc());
+$('#fsBtn').addEventListener('click', toggleFullscreen);
 $('#openSyncBtn').addEventListener('click', openSynced);
 if (FS_OK) $('#openSyncBtn').hidden = false;
 $('#backupBtn').addEventListener('click', backupLibrary);
@@ -1829,6 +1944,7 @@ document.addEventListener('keydown', e => {
     $('#size').value = v;
     toast((S.tool === 'text' ? 'Text size ' : 'Size ') + v);
   }
+  else if (k === 'f' || k === 'F') toggleFullscreen();
   else if (k === 'PageDown' || k === 'ArrowRight') goPage((+$('#pageno').value||1)+1);
   else if (k === 'PageUp' || k === 'ArrowLeft') goPage((+$('#pageno').value||1)-1);
 });
@@ -1843,6 +1959,7 @@ window.addEventListener('beforeunload', e => {
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
 window.__nijimi = {S, save, exportPDF, buildPDF, open, sha, backupLibrary, restoreLibrary,
                    drawTabs, switchTo, closeDoc, showStart, setRail, saveSession, restoreSession,
+                   applyZoom, fitZoom, buildSwatches, addColor, removeColor, toggleFullscreen, setPaper,
                    zipWrite, zipRead, writeSync, pullSync, queueSync, syncChip, FS_OK, get, put};
 
 buildSwatches(); buildPens(); buildKinds(); setTool('pen'); refreshHistory(); drawRecents();

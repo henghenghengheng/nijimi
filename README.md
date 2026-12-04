@@ -129,17 +129,30 @@ like an empty tab. The core is now `r=15` with two stronger bleed rings, which
 holds its shape down to 16px. The top bar draws its mark at 19px and uses the heavier drawing too; the 46px
 lockup on the start screen keeps the fine one.
 
-There is deliberately **no SVG favicon link**. With one declared, Safari
-showed its grey letter placeholder for the page even though a `.ico` and a
-32px `.png` were declared after it — which rules out "Safari takes the last
-link" and leaves the SVG as the cause: it either cannot use one or prefers one
-and then fails. The icons are `icon-32.png`, `favicon.ico` (16/32/48),
-`icon-192.png`, `apple-touch-icon.png` at 180, and `mask-icon.svg` for pinned
-tabs. `icon.svg` survives in the web manifest, where it is harmless.
+There is no SVG favicon link, and the honest version of why is worth writing
+down, because the obvious story turned out to be unprovable.
 
-Every icon href carries `?v=`. That is not decoration: a browser's favicon
-store is keyed by icon URL and is not cleared by a hard reload, so an icon it
-has already decided is blank stays blank until the URL changes.
+Safari drew its grey letter-"G" placeholder for this page across several
+builds. Removing the SVG link did not fix it. Opening the *same* page at a URL
+Safari had never seen did — the icon appeared immediately. **Safari keys its
+icon record by page URL, and a reload does not refresh it**, so once it
+decides a page has no icon that verdict outlives any amount of markup fixing.
+That alone could account for everything observed, which means the SVG may
+have been innocent all along; the two changes are confounded and I cannot
+separate them. The SVG link stays out anyway — PNG and ICO are universal and
+nothing is lost by not offering one.
+
+So if an icon looks wrong after a change, suspect the browser's record before
+the markup, and test on a URL it has no record for (`?x=1` will do).
+
+The icons are `icon-32.png`, `favicon.ico` (16/32/48), `icon-192.png`,
+`apple-touch-icon.png` at 180, and `mask-icon.svg` for pinned tabs.
+`icon.svg` survives in the web manifest, where it is harmless.
+
+One gap is outside this repo: `https://<user>.github.io/favicon.ico`, the
+root path browsers probe by convention, is a 404 — it belongs to the root
+Pages repo, not this one. A file there would be a backstop for every project
+page under it.
 
 ## Help
 

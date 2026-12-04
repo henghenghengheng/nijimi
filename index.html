@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nijimi 滲み — a PDF annotator for pen and tablet</title>
 <meta name="description" content="A PDF annotator for pen and tablet. Write, highlight and mark up in the browser.">
-<!-- Raster only, and deliberately. Safari was showing its grey letter
-     placeholder for this page even with a .ico and a .png declared, which
-     rules out "it takes the last link" and leaves the SVG: Safari either
-     cannot use an SVG favicon or prefers one and then fails. Either way the
-     cure is not to offer it one. PNG and ICO are universal; the SVG stays for
-     the manifest, and mask-icon covers Safari's pinned tabs.
-     ?v= is not decoration either: a browser's favicon store is keyed by icon
-     URL and survives a hard reload, so an icon it has already written off as
-     blank stays blank until the URL changes. -->
+<!-- Raster only. This set is confirmed working in Safari, which was drawing
+     its grey letter placeholder before. What is NOT established is which
+     change fixed it: the SVG link went away and the page was reopened at a
+     URL Safari had no record for, in the same step. Safari keys its icon
+     record by page URL and a reload does not refresh it, so a stale "this
+     page has no icon" verdict outlives any amount of markup fixing — that
+     alone could explain everything seen. The SVG may have been innocent.
+     It stays out regardless: PNG and ICO are universal and nothing is lost.
+     The SVG survives in the manifest, and mask-icon covers pinned tabs. -->
 <link rel="icon" href="icon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="icon" href="favicon.ico?v=2" sizes="48x48 32x32 16x16">
 <link rel="icon" href="icon-192.png?v=2" type="image/png" sizes="192x192">

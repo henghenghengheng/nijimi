@@ -894,16 +894,20 @@ async function render(p){
    pressure, speed and tilt. Screen and export then build the same outline
    from the same numbers, so the exported PDF matches the stroke you drew. */
 
+/* taperIn / taperOut are arc length in points over which the stroke opens and
+   closes. A taper of 0 means that end is a round cap instead: a technical pen
+   has a round nib and does not taper, a brush does almost nothing else.
+   `bleed` is now a spread in points, drawn under the stroke at `bleedA`. */
 const PENS = {
-  fountain : {label:'Fountain',  w:2.6, gamma:.70, velo:.30, tilt:.45, bleed:.13, grain:0,   taper:7,   min:.22},
-  fineliner: {label:'Fineliner', w:1.5, gamma:1,   velo:.08, tilt:0,   bleed:0,   grain:0,   taper:2,   min:.78},
+  fountain : {label:'Fountain',  w:2.6, gamma:.70, velo:.26, tilt:.45, bleed:.22, bleedA:.10, grain:0,  taperIn:3.5, taperOut:7,  min:.26},
+  fineliner: {label:'Fineliner', w:1.5, gamma:1,   velo:.08, tilt:0,   bleed:0,   grain:0,    taperIn:0,  taperOut:.9, min:.80},
   // 0.6 mm lead in a 3B-4B grade: the width is the lead, so it barely moves;
   // pressure and speed change how dark it lays down, which is `ink`
-  pencil   : {label:'Pencil',    w:1.8, gamma:.65, velo:.18, tilt:.18, bleed:0,   grain:.6,  taper:1.5, min:.85, ink:[.5,1]},
-  brush    : {label:'Brush',     w:6,   gamma:.55, velo:.55, tilt:.35, bleed:.17, grain:0,   taper:13,  min:.10}
+  pencil   : {label:'Pencil',    w:1.8, gamma:.65, velo:.18, tilt:.18, bleed:0,   grain:.55,  taperIn:.5, taperOut:1.4, min:.86, ink:[.5,1]},
+  brush    : {label:'Brush',     w:4.6, gamma:.55, velo:.45, tilt:.35, bleed:.3,  bleedA:.12, grain:0,    taperIn:5,  taperOut:11, min:.12}
 };
 const PEN_ORDER = ['fountain','fineliner','pencil','brush'];
-const HL_PEN = {label:'Highlighter', gamma:1, velo:0, tilt:0, bleed:0, grain:0, taper:0, min:1};
+const HL_PEN = {label:'Highlighter', gamma:1, velo:0, tilt:0, bleed:0, grain:0, taperIn:0, taperOut:0, min:1};
 
 function smoothstep(t){ t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
 
@@ -933,39 +937,159 @@ function shapeOutline(s, steps){
 
 /* The outline of a pen stroke, as a closed polygon in PDF points.
    k scales the width (used for the bleed halo). */
-function radiusAt(P, w, drive, k){
-  const d = Math.min(1.3, drive == null ? .5 : drive);
-  return w * .5 * (P.min + (1 - P.min) * d) * k;
+/* ---------------- stroke geometry ----------------
+   Rebuilt after the first real tablet session. Every fault below was visible
+   in that sample, and each one has its own cause:
+
+   · Fat, blunt onsets. The opening width came from the very first pressure
+     sample, and a pen reports anything between 0 and full on contact. The
+     opening is now the average of the first several samples (the trick
+     perfect-freehand uses to avoid fat starts), and the speed estimate is
+     seeded at a writing speed rather than zero, so a velocity-driven pen no
+     longer opens at its widest because it has not moved yet.
+
+   · Flat chisel ends. The outline joined the left side straight across to
+     the right, which is a butt cap. An end with no taper now gets a real
+     round cap swept as an arc.
+
+   · Faceting. The outline was filled as straight lines through the raw
+     samples, so every sample showed as a corner. Points are now resampled to
+     an even spacing, smoothed, and filled as quadratics through the
+     midpoints.
+
+   · Blobs at tight turns. Where the direction reversed, the two offset sides
+     crossed. A turn sharper than a right angle now rounds the outside.
+
+   · A grey shadow. The bleed was the whole stroke 55% wider, which reads as
+     a drop shadow rather than ink in paper. It is a small absolute spread
+     now, in points, not a scale factor.
+*/
+const MIN_R = .08;
+const easeIn  = t => (t < 0 ? 0 : t > 1 ? 1 : t) * (2 - (t < 0 ? 0 : t > 1 ? 1 : t));
+const easeOut = t => { t = (t < 0 ? 0 : t > 1 ? 1 : t) - 1; return t*t*t + 1; };
+const pressOf = q => (q[2] == null ? .5 : q[2]);
+
+/* a 1-2-1 pass over one component, endpoints pinned */
+function smoothRun(arr, k, passes){
+  const n = arr.length;
+  if (n < 3) return;
+  for (let p = 0; p < passes; p++){
+    let prev = arr[0][k];
+    for (let i = 1; i < n - 1; i++){
+      const cur = arr[i][k];
+      arr[i][k] = prev*.25 + cur*.5 + arr[i+1][k]*.25;
+      prev = cur;
+    }
+  }
 }
-function outlineLR(s, k){
-  const pts = s.pts, n = pts.length, w = s.w;
+
+/* Even spacing and a smoothing pass. Cached on the stroke, non-enumerable so
+   it never reaches storage or the exported file. */
+function prepStroke(s){
+  const raw = s.pts, n = raw.length;
+  if (s._prep && s._prepN === n) return s._prep;
+  let out;
+  if (n < 2){
+    out = raw.map(q => q.slice());
+  } else {
+    const sp = Math.max(.45, s.w * .35);
+    const d = [0];
+    for (let i = 1; i < n; i++) d[i] = d[i-1] + Math.hypot(raw[i][0]-raw[i-1][0], raw[i][1]-raw[i-1][1]);
+    const total = d[n-1];
+    out = [];
+    if (total < 1e-6){
+      out = [raw[0].slice()];
+    } else {
+      let i = 1;
+      for (let t = 0; t < total; t += sp){
+        while (i < n-1 && d[i] < t) i++;
+        const t0 = d[i-1], t1 = d[i];
+        const u = (t1 - t0) > 1e-9 ? (t - t0)/(t1 - t0) : 0;
+        const a = raw[i-1], b = raw[i];
+        out.push([a[0] + (b[0]-a[0])*u, a[1] + (b[1]-a[1])*u, pressOf(a) + (pressOf(b)-pressOf(a))*u]);
+      }
+      out.push([raw[n-1][0], raw[n-1][1], pressOf(raw[n-1])]);
+    }
+    smoothRun(out, 0, 2); smoothRun(out, 1, 2); smoothRun(out, 2, 3);
+  }
+  Object.defineProperty(s, '_prep',  {value:out, writable:true, configurable:true, enumerable:false});
+  Object.defineProperty(s, '_prepN', {value:n,   writable:true, configurable:true, enumerable:false});
+  return out;
+}
+
+/* Radius at every prepared point: pressure first, rate-limited so no single
+   reading can show as a lump, then the two tapers on top. */
+function radii(s, spread){
   const P = PENS[s.pen] || PENS.fineliner;
-  k = k || 1;
+  const pts = prepStroke(s), n = pts.length, w = s.w;
+  spread = spread || 0;
   const d = [0];
   for (let i = 1; i < n; i++) d[i] = d[i-1] + Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
   const total = d[n-1] || 0;
-  const taper = Math.min(P.taper, total * .42);
-  const L = [], R = [];
+  const base = [];
+  for (let i = 0; i < n; i++)
+    base.push(w * .5 * (P.min + (1 - P.min) * Math.min(1.3, pressOf(pts[i]))));
+  const lim = Math.max(.05, w * .22);            // points of radius per point travelled
+  for (let i = 1; i < n; i++){
+    const m = (d[i]-d[i-1]) * lim + .01;
+    if (base[i] - base[i-1] > m) base[i] = base[i-1] + m;
+  }
+  for (let i = n-2; i >= 0; i--){
+    const m = (d[i+1]-d[i]) * lim + .01;
+    if (base[i] - base[i+1] > m) base[i] = base[i+1] + m;
+  }
+  const tIn  = Math.min(P.taperIn  == null ? P.taper : P.taperIn,  total * .45);
+  const tOut = Math.min(P.taperOut == null ? P.taper : P.taperOut, total * .45);
+  const r = [];
   for (let i = 0; i < n; i++){
-    const a = pts[Math.max(0, i-1)], b = pts[Math.min(n-1, i+1)];
-    let dx = b[0]-a[0], dy = b[1]-a[1];
-    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
-    let r = radiusAt(P, w, pts[i][2], k);
-    if (taper > .01) r *= smoothstep(d[i]/taper) * smoothstep((total - d[i])/taper);
-    r = Math.max(w * .05 * k, r);
-    L.push([pts[i][0] - dy*r, pts[i][1] + dx*r]);
-    R.push([pts[i][0] + dy*r, pts[i][1] - dx*r]);
+    let v = base[i];
+    if (tIn  > .01) v *= easeIn(d[i] / tIn);
+    if (tOut > .01) v *= easeOut((total - d[i]) / tOut);
+    r.push(Math.max(MIN_R, v) + spread);
+  }
+  return {pts, r, d, total, tIn, tOut};
+}
+
+function tangentAt(pts, i){
+  const n = pts.length;
+  const a = pts[Math.max(0, i-1)], b = pts[Math.min(n-1, i+1)];
+  let dx = b[0]-a[0], dy = b[1]-a[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-9) return [1, 0];
+  return [dx/len, dy/len];
+}
+/* rotate p around c by ang */
+function rot(p, c, ang){
+  const s = Math.sin(ang), k = Math.cos(ang), x = p[0]-c[0], y = p[1]-c[1];
+  return [c[0] + x*k - y*s, c[1] + x*s + y*k];
+}
+function arcFrom(from, c, ang, steps){
+  const out = [];
+  for (let i = 1; i <= steps; i++) out.push(rot(from, c, ang * (i/steps)));
+  return out;
+}
+
+/* The two sides, one entry per prepared point. Used on its own by the pencil,
+   which fills the stroke in runs of tone. */
+function outlineLR(s, spread){
+  const {pts, r} = radii(s, spread);
+  const L = [], R = [];
+  for (let i = 0; i < pts.length; i++){
+    const u = tangentAt(pts, i), nx = -u[1], ny = u[0];
+    L.push([pts[i][0] + nx*r[i], pts[i][1] + ny*r[i]]);
+    R.push([pts[i][0] - nx*r[i], pts[i][1] - ny*r[i]]);
   }
   return {L, R};
 }
 function outlineRange(LR, i, j){
   return LR.L.slice(i, j+1).concat(LR.R.slice(i, j+1).reverse());
 }
+
 /* runs of similar pressure, each with the tone it should be filled at */
 function forceRuns(s){
   const P = PENS[s.pen] || PENS.fineliner;
-  const pts = s.pts, n = pts.length, LV = 6;
-  const lvl = i => Math.max(0, Math.min(LV-1, Math.round(Math.min(1, pts[i][2] == null ? .5 : pts[i][2]) * (LV-1))));
+  const pts = prepStroke(s), n = pts.length, LV = 6;
+  const lvl = i => Math.max(0, Math.min(LV-1, Math.round(Math.min(1, pressOf(pts[i])) * (LV-1))));
   const runs = [];
   let i = 0;
   while (i < n - 1){
@@ -980,19 +1104,57 @@ function forceRuns(s){
     const prev = merged[merged.length-1];
     if (prev && r.j - r.i < 2) prev.j = r.j; else merged.push(r);
   }
+  // one point of overlap, so neighbouring runs do not leave a hairline seam
+  for (let k = 1; k < merged.length; k++) merged[k].i = Math.max(0, merged[k].i - 1);
   return merged.map(r => ({i:r.i, j:r.j, a: P.ink[0] + (P.ink[1] - P.ink[0]) * (r.L / (LV-1))}));
 }
-function outline(s, k){
-  const pts = s.pts, n = pts.length, w = s.w;
-  const P = PENS[s.pen] || PENS.fineliner;
-  k = k || 1;
+
+/* The closed outline: both sides, round caps where there is no taper, and the
+   outside of a hard corner rounded off. `spread` widens it by a fixed amount
+   in points, which is what the bleed layer uses. */
+function outline(s, spread){
+  spread = spread || 0;
+  const {pts, r, tIn, tOut} = radii(s, spread);
+  const n = pts.length;
   if (n === 1){
-    const r = Math.max(w * .12, radiusAt(P, w, pts[0][2], 1)) * k, o = [];
-    for (let i = 0; i < 18; i++){ const t = i/18 * 6.283185; o.push([pts[0][0] + r*Math.cos(t), pts[0][1] + r*Math.sin(t)]); }
+    const rad = Math.max(r[0], s.w * .12 + spread), o = [];
+    for (let i = 0; i < 20; i++){ const t = i/20 * 6.283185; o.push([pts[0][0] + rad*Math.cos(t), pts[0][1] + rad*Math.sin(t)]); }
     return o;
   }
-  const LR = outlineLR(s, k);
-  return LR.L.concat(LR.R.slice().reverse());
+  const L = [], R = [];
+  let prevU = null;
+  for (let i = 0; i < n; i++){
+    const u = tangentAt(pts, i);
+    const nx = -u[1], ny = u[0];
+    const l = [pts[i][0] + nx*r[i], pts[i][1] + ny*r[i]];
+    const q = [pts[i][0] - nx*r[i], pts[i][1] - ny*r[i]];
+    if (prevU && i > 0 && i < n-1 && (u[0]*prevU[0] + u[1]*prevU[1]) < 0){
+      // sharper than a right angle: round the outside, pinch the inside to
+      // the centre line so the two sides cannot cross
+      const cross = prevU[0]*u[1] - prevU[1]*u[0];
+      const pn = [-prevU[1], prevU[0]];
+      if (cross > 0){                       // turning left: outside is the right side
+        L.push([pts[i][0], pts[i][1]]);
+        const from = [pts[i][0] - pn[0]*r[i], pts[i][1] - pn[1]*r[i]];
+        R.push(from); R.push.apply(R, arcFrom(from, pts[i], angleBetween(pn, [nx,ny]), 5));
+      } else {
+        R.push([pts[i][0], pts[i][1]]);
+        const from = [pts[i][0] + pn[0]*r[i], pts[i][1] + pn[1]*r[i]];
+        L.push(from); L.push.apply(L, arcFrom(from, pts[i], angleBetween(pn, [nx,ny]), 5));
+      }
+      prevU = u;
+      continue;
+    }
+    L.push(l); R.push(q);
+    prevU = u;
+  }
+  const endCap   = (tOut > .01) ? [] : arcFrom(L[L.length-1], pts[n-1], -Math.PI, 8);
+  const startCap = (tIn  > .01) ? [] : arcFrom(R[0], pts[0], -Math.PI, 8);
+  return L.concat(endCap, R.slice().reverse(), startCap);
+}
+/* signed angle from a to b, both unit */
+function angleBetween(a, b){
+  return Math.atan2(a[0]*b[1] - a[1]*b[0], a[0]*b[0] + a[1]*b[1]);
 }
 
 /* pencil tooth: a tile of speckles in the ink colour, cached per colour */
@@ -1034,25 +1196,43 @@ function fillPoly(ctx, p, poly){
   }
   ctx.closePath(); ctx.fill();
 }
+/* The same closed outline, but drawn as quadratics through the midpoints of
+   its edges — each vertex becomes a control point instead of a corner. This
+   is what takes the facets off a stroke; it is the construction
+   perfect-freehand uses for its own SVG output. */
+function fillSmooth(ctx, p, poly){
+  const n = poly.length;
+  if (n < 4){ fillPoly(ctx, p, poly); return; }
+  const v = new Array(n);
+  for (let i = 0; i < n; i++) v[i] = toScreen(p, poly[i]);
+  const mx = (a, b) => (a + b) / 2;
+  ctx.beginPath();
+  ctx.moveTo(mx(v[n-1][0], v[0][0]), mx(v[n-1][1], v[0][1]));
+  for (let i = 0; i < n; i++){
+    const a = v[i], b = v[(i+1) % n];
+    ctx.quadraticCurveTo(a[0], a[1], mx(a[0], b[0]), mx(a[1], b[1]));
+  }
+  ctx.closePath(); ctx.fill();
+}
 
 function drawInk(ctx, p, s){
   const P = PENS[s.pen] || PENS.fineliner;
   ctx.save();
   if (P.bleed){                                  // nijimi: ink spreading into the fibre
-    ctx.globalAlpha = P.bleed; ctx.fillStyle = s.color;
-    fillPoly(ctx, p, outline(s, 1.55));
+    ctx.globalAlpha = P.bleedA || .1; ctx.fillStyle = s.color;
+    fillSmooth(ctx, p, outline(s, P.bleed));
   }
   ctx.fillStyle = P.grain ? (ctx.createPattern(grainTile(s.color), 'repeat') || s.color) : s.color;
   if (P.ink && s.pts.length > 1){
     // pressure lands as tone, not width: fill the stroke in runs, each its own darkness
-    const LR = outlineLR(s, 1);
+    const LR = outlineLR(s, 0);
     for (const run of forceRuns(s)){
       ctx.globalAlpha = run.a;
-      fillPoly(ctx, p, outlineRange(LR, run.i, run.j));
+      fillSmooth(ctx, p, outlineRange(LR, run.i, run.j));
     }
   } else {
     ctx.globalAlpha = P.ink ? P.ink[1] : 1;
-    fillPoly(ctx, p, outline(s, 1));
+    fillSmooth(ctx, p, outline(s, 0));
   }
   ctx.restore();
 }
@@ -1145,23 +1325,34 @@ function bindInput(p){
     return [a[0] + (dx < 0 ? -m : m), a[1] + (dy < 0 ? -m : m)];
   }
 
-  /* smoothing: heavy when the pen crawls (kills tremor), light when it
-     moves (kills lag) — the idea behind the 1€ filter, in four lines */
+  /* smoothing: heavier when the pen crawls (kills tremor), lighter when it
+     moves (kills lag) — the idea behind the 1€ filter, in a few lines. The
+     old version let the factor reach 1, which is no filtering at all, so a
+     fast stroke came through raw and showed every sample as a corner. It is
+     bounded now; the resampling downstream deals with the rest.
+     `v` is a smoothed speed, seeded at a writing pace so the opening of a
+     stroke is not treated as "stationary, therefore widest". */
   function feed(e){
     const xy = local(e);
     const t = e.timeStamp || performance.now();
-    if (!filt){ filt = {x:xy[0], y:xy[1], t:t - 8, f:null}; }
+    if (!filt){ filt = {x:xy[0], y:xy[1], t:t - 8, f:null, v:.9, n:0, sum:0}; }
     const dt = Math.max(1, t - filt.t);
-    const speed = Math.hypot(xy[0]-filt.x, xy[1]-filt.y) / dt / Math.max(.2, S.zoom);
-    const a = Math.min(1, .26 + speed * .6);
+    const raw = Math.hypot(xy[0]-filt.x, xy[1]-filt.y) / dt / Math.max(.2, S.zoom);
+    filt.v += (raw - filt.v) * .35;
+    const a = Math.max(.22, Math.min(.62, .24 + filt.v * .34));
     filt.x += (xy[0]-filt.x) * a;
     filt.y += (xy[1]-filt.y) * a;
     filt.t = t;
-    return {xy:[filt.x, filt.y], speed};
+    return {xy:[filt.x, filt.y], speed:filt.v};
   }
   function forceOf(e, speed){
     const P = draw.P;
-    let pr = (e.pointerType === 'pen' && e.pressure > 0) ? Math.pow(Math.min(1, e.pressure), P.gamma) : .62;
+    // A pen reports 0 while hovering and often on the very first contact
+    // sample; treating that as "no pressure" would open the stroke at its
+    // thinnest and then jump. Fall back to the nominal until a real reading
+    // arrives.
+    const pen = e.pointerType === 'pen';
+    let pr = (pen && e.pressure > 0) ? Math.pow(Math.min(1, e.pressure), P.gamma) : .62;
     let f = pr * (1 - P.velo * Math.min(1, speed / 1.8));
     if (P.tilt && (e.tiltX || e.tiltY)){
       const alt = Math.min(90, Math.hypot(e.tiltX, e.tiltY));
@@ -1179,10 +1370,14 @@ function bindInput(p){
     const pdf = toPdf(r.xy);
     const last = draw.pts[draw.pts.length - 1];
     if (last && Math.hypot(pdf[0]-last[0], pdf[1]-last[1]) < .35) return false;
-    // low-pass the width too: a dropped frame or a jumpy pressure reading
-    // would otherwise show up as a lump in the middle of the stroke
+    // Low-pass the width: a dropped frame or a jumpy pressure reading would
+    // otherwise show as a lump. For the first few samples the running average
+    // is used instead of the latest reading — a pen's opening pressure is
+    // unreliable, and taking it at face value is what made onsets fat.
     const raw = forceOf(e, r.speed);
-    filt.f = (filt.f == null) ? raw : filt.f + (raw - filt.f) * .3;
+    filt.n++; filt.sum += raw;
+    if (filt.n <= 6) filt.f = filt.sum / filt.n;
+    else filt.f = filt.f + (raw - filt.f) * .3;
     draw.pts.push([pdf[0], pdf[1], +filt.f.toFixed(3)]);
     return true;
   }
@@ -1631,6 +1826,21 @@ async function buildPDF(editable){
         }
         const H = pg.getHeight();
         const toPath = (poly) => 'M ' + poly.map(q => q[0].toFixed(2) + ' ' + (H - q[1]).toFixed(2)).join(' L ') + ' Z';
+        // the curved version of the same polygon, so the exported ink matches
+        // what is on screen rather than being its faceted cousin
+        const toSmooth = (poly) => {
+          const n = poly.length;
+          if (n < 4) return toPath(poly);
+          const X = i => poly[i][0], Y = i => H - poly[i][1];
+          const mid = (i, j, f) => ((f ? X(i) : Y(i)) + (f ? X(j) : Y(j))) / 2;
+          let d = 'M ' + mid(n-1, 0, 1).toFixed(2) + ' ' + mid(n-1, 0, 0).toFixed(2);
+          for (let i = 0; i < n; i++){
+            const j = (i+1) % n;
+            d += ' Q ' + X(i).toFixed(2) + ' ' + Y(i).toFixed(2) + ' ' +
+                 mid(i, j, 1).toFixed(2) + ' ' + mid(i, j, 0).toFixed(2);
+          }
+          return d + ' Z';
+        };
         if (s.tool === 'hl'){
           // one path, so overlapping translucent caps don't bead at the joins
           const dpath = 'M ' + s.pts.map(q => q[0].toFixed(2) + ' ' + (H - q[1]).toFixed(2)).join(' L ');
@@ -1639,14 +1849,14 @@ async function buildPDF(editable){
           continue;
         }
         const P = PENS[s.pen] || PENS.fineliner;
-        if (P.bleed) pg.drawSvgPath(toPath(decimate(outline(s, 1.55))), {x:0, y:H, color:col, opacity:P.bleed});
+        if (P.bleed) pg.drawSvgPath(toSmooth(decimate(outline(s, P.bleed))), {x:0, y:H, color:col, opacity:P.bleedA || .1});
         if (P.ink && s.pts.length > 1){
-          const LR = outlineLR(s, 1);
+          const LR = outlineLR(s, 0);
           for (const run of forceRuns(s)){
-            pg.drawSvgPath(toPath(decimate(outlineRange(LR, run.i, run.j))), {x:0, y:H, color:col, opacity:run.a});
+            pg.drawSvgPath(toSmooth(decimate(outlineRange(LR, run.i, run.j))), {x:0, y:H, color:col, opacity:run.a});
           }
         } else {
-          pg.drawSvgPath(toPath(decimate(outline(s, 1))), {x:0, y:H, color:col, opacity:P.ink ? P.ink[1] : 1});
+          pg.drawSvgPath(toSmooth(decimate(outline(s, 0))), {x:0, y:H, color:col, opacity:P.ink ? P.ink[1] : 1});
         }
       }
     }

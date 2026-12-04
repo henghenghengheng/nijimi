@@ -31,6 +31,40 @@ and each is checked against storage first — anything you have since
 removed is quietly dropped from the strip. Close everything and a reload
 lands on the start screen, as it should.
 
+## How a stroke is built
+
+The first tablet session showed five separate faults, and the engine was
+rebuilt around them. In order of how the ink is made:
+
+1. **Input.** Coalesced pointer samples are taken at full rate, then
+   position is low-pass filtered with a factor that is *bounded* — the
+   first version let it reach 1 on a fast stroke, which is no filtering
+   at all, so every sample showed as a corner.
+2. **Opening pressure.** A pen reports anything between 0 and full on
+   contact, and 0 while hovering. The opening width is the average of
+   the first six samples rather than the first reading, which is the
+   trick perfect-freehand uses to avoid fat starts. The speed estimate
+   is seeded at a writing pace, so a velocity-driven pen does not open
+   at its widest just because it has not moved yet.
+3. **Resampling.** Points are respaced evenly and smoothed with a 1-2-1
+   pass, endpoints pinned.
+4. **Width.** Pressure, then a rate limit (radius cannot change faster
+   than the pen travels, which kills lumps from one bad reading), then
+   the two tapers.
+5. **Tapers and caps.** `taperIn` and `taperOut` are arc lengths in
+   points, eased in with `t(2-t)` and out with a cubic. A taper of 0
+   means that end gets a real round cap swept as an arc instead of the
+   butt cap the first version drew.
+6. **Corners.** A turn sharper than a right angle rounds the outside and
+   pinches the inside to the centre line, so the two sides cannot cross
+   and fill as a blob.
+7. **Filling.** The closed outline is drawn as quadratics through the
+   midpoints of its edges, on canvas and in the exported PDF alike.
+
+Bleed is a spread in points under the stroke, not a scale factor. As a
+scale factor it put a grey copy 55% wider underneath, which reads as a
+drop shadow rather than ink in paper.
+
 ## Colours
 
 Four pen colours and four highlighter colours to start with. The dashed

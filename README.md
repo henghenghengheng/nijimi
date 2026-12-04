@@ -120,6 +120,17 @@ reported a **larger** anisotropy (1.30×) than the pen samples did (1.08× and
 1.19×). The method was measuring itself. The model above comes from the
 mechanism, not from that data.
 
+## The icon
+
+`icon.svg` is drawn heavier than the lockup inside the app, and deliberately.
+A favicon is read at 16px, where the lockup's `r=7.4` core came out as a four
+pixel speck on a near-white tile — the file was loading fine, it just looked
+like an empty tab. The core is now `r=15` with two stronger bleed rings, which
+holds its shape down to 16px. `favicon.ico` carries 16/32/48 for Safari and
+for anything that asks for `/favicon.ico` without reading the markup. The top
+bar draws its mark at 19px and uses the heavier drawing too; the 46px lockup
+on the start screen keeps the fine one.
+
 ## Help
 
 A `?` in the bottom-right of the start screen opens the documentation, and so

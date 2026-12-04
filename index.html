@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nijimi — a PDF annotator for pen and tablet</title>
+<title>Nijimi 滲み — a PDF annotator for pen and tablet</title>
 <meta name="description" content="A PDF annotator for pen and tablet. Write, highlight and mark up in the browser.">
+<!-- SVG first for browsers that take it; the .ico carries 16/32/48 for the
+     ones that do not (Safari below 16, and anything asking for /favicon.ico). -->
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon.ico" sizes="48x48 32x32 16x16">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#C13B32">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
 /* Layout: fixed top bar + left tool rail, scrolling page column between them. */
@@ -271,7 +276,7 @@ table.keys td:first-child{white-space:nowrap;color:var(--fg)}
 <body>
 <div id="app">
   <header id="bar">
-    <div class="brand" title="Nijimi 滲み — the way ink spreads into paper"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="21.5" fill="var(--accent)" opacity=".10"/><circle cx="31.4" cy="32.4" r="16" fill="var(--accent)" opacity=".18"/><circle cx="32.3" cy="32.7" r="11" fill="var(--accent)" opacity=".32"/><circle cx="32" cy="32" r="7.4" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滲み</span></span></div>
+    <div class="brand" title="Nijimi 滲み — the way ink spreads into paper"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="27" fill="var(--accent)" opacity=".18"/><circle cx="32" cy="32.5" r="21.5" fill="var(--accent)" opacity=".34"/><circle cx="32" cy="32" r="15" fill="var(--accent)"/></svg><span class="name">Nijimi<span class="jp">滲み</span></span></div>
     <button class="btn" id="openBtn">Open PDF</button>
     <button class="btn" id="boardBtn" type="button" title="A blank, boundless canvas">Board</button>
     <span class="docname" id="docname"></span>

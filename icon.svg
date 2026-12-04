@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Nijimi: one drop of ink spreading into the fibre. -->
+  <!-- Nijimi: one drop of ink spreading into the fibre.
+       Drawn heavier than the in-app lockup on purpose: a favicon is read at
+       16px, where the old r=7.4 core came out as a 4px speck on a near-white
+       tile and read as an empty tab. -->
   <rect width="64" height="64" rx="14" fill="#F4F1EA"/>
-  <circle cx="32" cy="33" r="21.5" fill="#C13B32" opacity=".10"/>
-  <circle cx="31.4" cy="32.4" r="16" fill="#C13B32" opacity=".17"/>
-  <circle cx="32.3" cy="32.7" r="11" fill="#C13B32" opacity=".30"/>
-  <circle cx="32" cy="32" r="7.4" fill="#C13B32"/>
+  <circle cx="32" cy="33" r="27"   fill="#C13B32" opacity=".18"/>
+  <circle cx="32" cy="32.5" r="21.5" fill="#C13B32" opacity=".34"/>
+  <circle cx="32" cy="32" r="15"   fill="#C13B32"/>
 </svg>

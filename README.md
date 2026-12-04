@@ -25,13 +25,38 @@ a weaker fallback key. Serve it over HTTPS for normal use.
 | Brush | wide dynamic range, long tapers |
 
 Tools are keys `1`–`6`; press `1` again to cycle pens. `[` and `]` change
-size, `⇧` constrains shapes, `⌘Z` undoes, `⌘S` exports.
+size, `⇧` constrains shapes, `⌘Z` undoes, `⌘S` exports, `⇧⌘S` saves an
+editable copy.
 
 ## Where your files live
 
 PDFs and annotations are stored in the browser's IndexedDB, on your
 device only. Nothing is uploaded. Storage is per-origin, so documents
-opened on one host do not appear on another.
+opened on one host do not appear on another — and clearing website data
+erases the lot, which is what the backup below is for.
+
+## Keeping work across devices
+
+Three ways out of the single-browser box, in increasing order of effort:
+
+**Editable export** (`⇧⌘S`). An ordinary annotated PDF anywhere else,
+but it carries two attachments: `nijimi.json`, the strokes with their
+pressure intact, and `nijimi-source.pdf`, the document before any ink.
+Reopened here, Nijimi loads the clean source and restores the strokes
+live, so re-exporting never draws the same ink twice. Costs about twice
+the file size.
+
+**Synced working file** (Chrome and Edge only). *Sync to file…* points
+the document at a file you choose — put it in iCloud Drive or Google
+Drive — and Nijimi rewrites it as you draw, debounced to a pause rather
+than a stroke. Opening the same file on the other machine picks up
+whichever side's strokes are newer. Safari has no `showSaveFilePicker`,
+so the control is hidden there.
+
+**Library backup.** *Back up library* writes every stored document and
+its ink into one `.nijimi` file — a plain, uncompressed zip you can open
+in Finder. *Restore…* merges it back, keeping whichever copy of each
+document's ink is newer.
 
 ## Export
 

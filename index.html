@@ -56,7 +56,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .spacer{flex:1 1 auto;min-width:0}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
+.libline{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg-dim)}
+.libline span{flex:1 1 220px;min-width:0}
 .btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+.btn.warn{border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:500}
 .group{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2)}
 .group button{padding:6px 9px}
@@ -172,6 +175,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <button type="button" data-paper="washi" aria-pressed="false">Washi</button>
       <button type="button" data-paper="sumi" aria-pressed="false">Sumi</button>
     </div>
+    <button class="btn" id="syncBtn" hidden type="button">Sync to file…</button>
     <button class="btn" id="saveWork" hidden title="A PDF that Nijimi can reopen with every stroke still editable (⇧⌘S)">Save editable</button>
     <button class="btn primary" id="exportBtn" hidden>Export PDF</button>
   </header>
@@ -215,6 +219,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
           <h2>On this browser</h2>
           <div id="reclist"></div>
         </div>
+        <div class="libline">
+          <span>Kept in this browser only &#8212; clearing website data erases it.</span>
+          <button class="btn" id="backupBtn" type="button">Back up library</button>
+          <button class="btn" id="restoreBtn" type="button">Restore&#8230;</button>
+          <button class="btn" id="openSyncBtn" type="button" hidden>Open a synced file&#8230;</button>
+        </div>
       </div>
     </div>
 
@@ -222,6 +232,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   </div>
 </div>
 <input type="file" id="file" accept="application/pdf,.pdf">
+<input type="file" id="libfile" accept=".nijimi,application/zip">
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ring"></div>
 
@@ -256,7 +267,8 @@ const S = {
   annots:new Map(),      // pageNum -> [stroke]
   undo:[], redo:[],
   downloads:undefined,
-  dirty:false
+  dirty:false,
+  handle:null, syncBlocked:false, syncedAt:0
 };
 const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -303,6 +315,131 @@ async function del(store, key){
   const db = await idb(); if (!db) return;
   return new Promise((res)=>{ const tx = db.transaction(store,'readwrite');
     tx.objectStore(store).delete(key); tx.oncomplete = ()=>res(true); tx.onerror = ()=>res(false); });
+}
+
+/* ---------------- library bundle ----------------
+   One file holding every document and its ink, so the library survives
+   "clear website data" and can be carried to another browser. It is a plain
+   zip, stored rather than deflated: PDFs do not compress, and a dependency-free
+   reader costs the same either way. Inside:
+       manifest.json      what is in here
+       docs/<id>.pdf      the document, exactly as it came in
+       ink/<id>.json      its strokes
+*/
+const CRCT = (()=>{ const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++){ let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0; }
+  return t; })();
+function crc32(b){ let c = 0xFFFFFFFF;
+  for (let i = 0; i < b.length; i++) c = CRCT[(c ^ b[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0; }
+
+function zipWrite(entries){
+  const enc = new TextEncoder();
+  const u16 = n => [n & 255, (n >> 8) & 255];
+  const u32 = n => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  const local = [], central = [];
+  let off = 0;
+  for (const e of entries){
+    const nm = enc.encode(e.name), n = e.data.length, crc = crc32(e.data);
+    const lh = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)]);
+    local.push(lh, nm, e.data);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length),
+      ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += lh.length + nm.length + n;
+  }
+  const cdSize = central.reduce((a, p) => a + p.length, 0);
+  const eocd = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0),
+    ...u16(entries.length), ...u16(entries.length), ...u32(cdSize), ...u32(off), ...u16(0)]);
+  const all = [...local, ...central, eocd];
+  const total = all.reduce((a, p) => a + p.length, 0);
+  const out = new Uint8Array(total);
+  let at = 0; for (const p of all){ out.set(p, at); at += p.length; }
+  return out;
+}
+
+function zipRead(buf){
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eo = -1;
+  for (let i = buf.length - 22; i >= 0 && i > buf.length - 65558; i--){
+    if (dv.getUint32(i, true) === 0x06054b50){ eo = i; break; }
+  }
+  if (eo < 0) throw new Error('not a Nijimi library file');
+  const count = dv.getUint16(eo + 10, true);
+  let p = dv.getUint32(eo + 16, true);
+  const dec = new TextDecoder(), out = {};
+  for (let i = 0; i < count; i++){
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('library file is damaged');
+    const nLen = dv.getUint16(p + 28, true), xLen = dv.getUint16(p + 30, true),
+          cLen = dv.getUint16(p + 32, true), size = dv.getUint32(p + 24, true),
+          lo   = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nLen));
+    const lnLen = dv.getUint16(lo + 26, true), lxLen = dv.getUint16(lo + 28, true);
+    const start = lo + 30 + lnLen + lxLen;
+    out[name] = buf.subarray(start, start + size);
+    p += 46 + nLen + xLen + cLen;
+  }
+  return out;
+}
+
+async function backupLibrary(){
+  const btn = $('#backupBtn'); const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Packing…';
+  try{
+    if (S.dirty) await save();
+    const files = await all('files');
+    if (!files.length){ toast('Nothing stored here yet.'); return; }
+    const enc = new TextEncoder(), entries = [], docs = [];
+    for (const f of files){
+      const ink = await get('ink', f.id);
+      const bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
+      entries.push({name:'docs/' + f.id + '.pdf', data:bytes});
+      entries.push({name:'ink/' + f.id + '.json',
+                    data:enc.encode(JSON.stringify(ink && ink.pages ? ink.pages : {}))});
+      docs.push({id:f.id, name:f.name, size:bytes.length, pages:f.pages,
+                 updated:f.updated, inkUpdated:(ink && ink.updated) || 0});
+    }
+    entries.unshift({name:'manifest.json',
+      data:enc.encode(JSON.stringify({app:'nijimi', v:1, created:Date.now(), docs}, null, 1))});
+    const zip = zipWrite(entries);
+    const stamp = new Date().toISOString().slice(0,10);
+    download(zip, 'nijimi library ' + stamp + '.nijimi');
+    toast('Backed up ' + docs.length + (docs.length === 1 ? ' document · ' : ' documents · ')
+          + Math.round(zip.length/1024) + ' KB', 3200);
+  }catch(e){ console.error(e); toast('Backup failed: ' + (e.message || 'unknown'), 5000); }
+  finally{ btn.disabled = false; btn.textContent = label; }
+}
+
+async function restoreLibrary(file){
+  if (!file) return;
+  try{
+    const zip = zipRead(new Uint8Array(await file.arrayBuffer()));
+    const dec = new TextDecoder();
+    const man = JSON.parse(dec.decode(zip['manifest.json'] || new Uint8Array()));
+    if (!man || man.app !== 'nijimi') throw new Error('that is not a Nijimi library file');
+    let added = 0, refreshed = 0, kept = 0;
+    for (const d of man.docs || []){
+      const pdf = zip['docs/' + d.id + '.pdf'], inkRaw = zip['ink/' + d.id + '.json'];
+      if (!pdf) continue;
+      const here = await get('files', d.id);
+      if (!here) { await put('files', {id:d.id, name:d.name, bytes:new Uint8Array(pdf),
+                                       size:pdf.length, pages:d.pages, updated:d.updated}); added++; }
+      const mine = await get('ink', d.id);
+      const theirs = inkRaw ? JSON.parse(dec.decode(inkRaw)) : null;
+      if (theirs && Object.keys(theirs).length){
+        if (!mine || (d.inkUpdated || 0) > (mine.updated || 0)){
+          await put('ink', {id:d.id, pages:theirs, updated:d.inkUpdated || Date.now()});
+          if (here) refreshed++;
+        } else if (here) kept++;
+      }
+    }
+    drawRecents();
+    toast('Restored · ' + added + ' new, ' + refreshed + ' updated, ' + kept
+          + ' left alone because what is here is newer', 5000);
+  }catch(e){ console.error(e); toast('Could not restore: ' + (e.message || 'unknown'), 5000); }
 }
 
 /* ---------------- recents ---------------- */
@@ -359,6 +496,7 @@ async function open(bytes, name, id){
   toast('Opening ' + name + '…', 1400);
   S.bytes = bytes; S.name = name; S.id = id;
   S.annots = new Map(); S.undo = []; S.redo = []; S.pages = [];
+  S.handle = null; S.syncBlocked = false; S.syncedAt = 0;
   $('#pagesEl').textContent = '';
   try{
     S.pdf = await PDFJS.getDocument({data: bytes.slice(0), isEvalSupported:false}).promise;
@@ -367,7 +505,7 @@ async function open(bytes, name, id){
     toast('Could not read that PDF: ' + (e && e.message ? e.message : 'unknown error'), 5000);
     S.pdf = null; S.bytes = null; S.id = null; S.pages = [];
     $('#scroller').hidden = true; $('#start').hidden = false; $('#rail').hidden = true;
-    $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true; $('#saveWork').hidden = true;
+    $('#pagegrp').hidden = true; $('#zoomgrp').hidden = true; $('#exportBtn').hidden = true; $('#saveWork').hidden = true; $('#syncBtn').hidden = true;
     $('#docname').textContent = ''; drawRecents(); return;
   }
   // An editable copy saved by Nijimi carries the clean document and the strokes
@@ -419,7 +557,21 @@ async function open(bytes, name, id){
   $('#docname').textContent = name;
   $('#pagecount').textContent = '/ ' + S.pdf.numPages;
   S.fit = true; applyZoom(fitZoom());
-  await put('files', {id, name, bytes:bytes.buffer ? bytes : new Uint8Array(bytes), size:bytes.length, pages:S.pdf.numPages, updated:Date.now()});
+  const prev = await get('files', id);
+  await put('files', Object.assign({}, prev || {}, {id, name,
+    bytes:bytes.buffer ? bytes : new Uint8Array(bytes), size:bytes.length,
+    pages:S.pdf.numPages, updated:Date.now()}));
+
+  // a synced working file: the one just picked, or the one this document is already tied to
+  if (pendingHandle){ S.handle = pendingHandle; pendingHandle = null; await mergeFileRec({handle:S.handle}); }
+  else if (prev && prev.handle) S.handle = prev.handle;
+  if (S.handle){
+    let perm = 'denied';
+    try{ perm = await S.handle.queryPermission({mode:'readwrite'}); }catch(e){}
+    if (perm === 'granted') await pullSync(true);
+    else { S.syncBlocked = true; toast('This document is tied to ' + S.handle.name + ' \u2014 click Resume sync to let Chrome reach it again.', 5000); }
+  }
+  syncChip();
   drawRecents();
   toast(name + ' · ' + S.pdf.numPages + (S.pdf.numPages === 1 ? ' page' : ' pages'), 2200);
 }
@@ -1053,6 +1205,120 @@ async function save(){
   await put('files', Object.assign({}, await get('files', S.id) || {}, {updated:Date.now()}));
   S.dirty = false;
   $('#savenote').textContent = ok === false ? 'not saved' : 'saved';
+  queueSync();
+}
+
+/* ---------------- synced working file ----------------
+   Chrome and Edge can hold on to a file you pick and write back to it. Point
+   Nijimi at a file inside iCloud Drive or Google Drive and the folder does the
+   syncing: this machine writes the editable PDF as you draw, the other machine
+   reads it back. Safari has no save picker, so the controls stay hidden there.
+*/
+const FS_OK = typeof window.showSaveFilePicker === 'function';
+const PDF_TYPE = [{description:'PDF', accept:{'application/pdf':['.pdf']}}];
+let pendingHandle = null, syncT = null, lastSync = 0;
+
+function syncChip(){
+  const b = $('#syncBtn');
+  if (!FS_OK || !S.id){ b.hidden = true; return; }
+  b.hidden = false;
+  if (!S.handle){ b.textContent = 'Sync to file…'; b.title = 'Keep a file in iCloud Drive or Google Drive in step with this document'; b.classList.remove('warn'); return; }
+  if (S.syncBlocked){ b.textContent = 'Resume sync'; b.title = 'Chrome needs your go-ahead again to write ' + S.handle.name; b.classList.add('warn'); return; }
+  b.classList.remove('warn');
+  b.textContent = 'Synced';
+  b.title = S.handle.name + (S.syncedAt ? ' · written ' + ago(S.syncedAt) : '');
+}
+
+async function mergeFileRec(patch){
+  if (!S.id) return;
+  const rec = (await get('files', S.id)) || {id:S.id};
+  await put('files', Object.assign(rec, patch));
+}
+
+async function writeSync(){
+  if (!S.handle || !S.id) return false;
+  let perm = 'denied';
+  try{ perm = await S.handle.queryPermission({mode:'readwrite'}); }catch(e){}
+  if (perm !== 'granted'){ S.syncBlocked = true; syncChip(); return false; }
+  S.syncBlocked = false;
+  const {out} = await buildPDF(true);
+  const w = await S.handle.createWritable();
+  await w.write(out); await w.close();
+  S.syncedAt = lastSync = Date.now();
+  syncChip();
+  return true;
+}
+
+/* Writing rewrites the whole file, and an editable copy is about twice the
+   original, so this waits for a pause rather than firing on every stroke. */
+function queueSync(){
+  if (!S.handle) return;
+  clearTimeout(syncT);
+  const wait = Math.max(2500, 8000 - (Date.now() - lastSync));
+  syncT = setTimeout(()=>{ writeSync().catch(e => console.warn('sync write failed', e)); }, wait);
+}
+
+/* The other machine's edits: read the file and take its strokes if they are
+   newer than what this browser holds. */
+async function pullSync(quiet){
+  if (!S.handle) return false;
+  try{
+    const f = await S.handle.getFile();
+    if (!f.size) return false;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const doc = await PDFJS.getDocument({data:bytes.slice(0), isEvalSupported:false}).promise;
+    const att = await doc.getAttachments();
+    doc.destroy && doc.destroy();
+    if (!att || !att['nijimi.json']) return false;
+    const side = JSON.parse(new TextDecoder().decode(att['nijimi.json'].content));
+    const mine = await get('ink', S.id);
+    if (!side.pages || (side.updated || 0) <= ((mine && mine.updated) || 0)) return false;
+    S.annots = new Map();
+    for (const k of Object.keys(side.pages)) S.annots.set(+k, side.pages[k]);
+    S.undo = []; S.redo = [];
+    await put('ink', {id:S.id, pages:side.pages, updated:side.updated});
+    for (const p of S.pages) redrawInk(p);
+    if (!quiet) toast('Took the newer strokes from ' + S.handle.name, 3200);
+    return true;
+  }catch(e){ console.warn('sync read failed', e); return false; }
+}
+
+async function linkSync(){
+  if (!FS_OK || !S.id) return;
+  if (S.handle && S.syncBlocked){                 // a click is the gesture Chrome wants
+    try{
+      const g = await S.handle.requestPermission({mode:'readwrite'});
+      if (g !== 'granted'){ toast('Chrome did not grant access to that file.', 4000); return; }
+    }catch(e){ toast('Could not reopen that file: ' + (e.message || 'unknown'), 4000); return; }
+    S.syncBlocked = false;
+    await pullSync();
+    await writeSync();
+    return;
+  }
+  if (S.handle){                                  // already syncing: write now
+    const ok = await writeSync();
+    if (ok) toast('Written to ' + S.handle.name, 2200);
+    return;
+  }
+  try{
+    const h = await window.showSaveFilePicker({suggestedName: baseName(S.name) + ' (nijimi).pdf', types:PDF_TYPE});
+    S.handle = h;
+    await mergeFileRec({handle:h});
+    await writeSync();
+    toast('Syncing to ' + h.name + '. Keep it in iCloud Drive or Google Drive and the other machine can open the same file.', 6500);
+  }catch(e){ if (e.name !== 'AbortError'){ console.error(e); toast('Could not link that file: ' + (e.message || 'unknown'), 4000); } }
+  syncChip();
+}
+
+async function openSynced(){
+  if (!FS_OK) return;
+  try{
+    const [h] = await window.showOpenFilePicker({types:PDF_TYPE, multiple:false});
+    const f = await h.getFile();
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    pendingHandle = h;
+    await open(bytes, f.name, await sha(bytes));
+  }catch(e){ pendingHandle = null; if (e.name !== 'AbortError'){ console.error(e); toast('Could not open that file: ' + (e.message || 'unknown'), 4000); } }
 }
 
 /* ---------------- export ---------------- */
@@ -1061,14 +1327,9 @@ function hexRGB(hex){
   const h = hex.replace('#','');
   return [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255];
 }
-async function exportPDF(editable){
-  if (!S.bytes) return;
-  let n = 0; for (const [,v] of S.annots) n += v.length;
-  if (!n){ toast('Nothing drawn yet.'); return; }
-  const btn = editable ? $('#saveWork') : $('#exportBtn');
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = editable ? 'Packing…' : 'Flattening…';
-  try{
+/* Builds the PDF bytes. Flattened for sending, editable for coming back to:
+   both the Export button and the synced working file go through here. */
+async function buildPDF(editable){
     const {PDFDocument, rgb, LineCapStyle, BlendMode, StandardFonts} = window.PDFLib;
     let helv = null, unencodable = 0;
     const decimate = (poly) => {
@@ -1159,24 +1420,35 @@ async function exportPDF(editable){
         {mimeType:'application/pdf', description:'The document before any ink'});
     }
     const out = await doc.save({useObjectStreams:false});
-    const fname = baseName(S.name) + (editable ? ' (nijimi).pdf' : ' (annotated).pdf');
+    return {out, unencodable,
+            fname: baseName(S.name) + (editable ? ' (nijimi).pdf' : ' (annotated).pdf')};
+}
+
+function download(bytes, fname){
+  const url = URL.createObjectURL(new Blob([bytes], {type:'application/pdf'}));
+  const a = document.createElement('a');
+  a.href = url; a.download = fname; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 8000);
+}
+
+async function exportPDF(editable){
+  if (!S.bytes) return;
+  let n = 0; for (const [,v] of S.annots) n += v.length;
+  if (!n){ toast('Nothing drawn yet.'); return; }
+  const btn = editable ? $('#saveWork') : $('#exportBtn');
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = editable ? 'Packing\u2026' : 'Flattening\u2026';
+  try{
+    const {out, fname, unencodable} = await buildPDF(editable);
     const grew = editable ? ' \u00b7 ' + Math.round(out.length/1024) + ' KB, about twice the original: it carries the clean document inside it' : '';
     const msg = unencodable
       ? 'Saved ' + fname + ' \u2014 but ' + unencodable + ' text line(s) use characters the built-in PDF font has no glyphs for (Japanese, for example). They are still in the app, not in the export.'
       : 'Saved ' + fname + grew;
     if (S.downloads === undefined) S.downloads = await (window.claude && window.claude.use ? window.claude.use('downloads') : null);
-    if (S.downloads && S.downloads.save){
-      await S.downloads.save({filename:fname, data:out});      // inside claude.ai
-      toast(msg, unencodable ? 8000 : 2600);
-    }else{
-      // anywhere else (GitHub Pages, your own server, a local file): ordinary download
-      const url = URL.createObjectURL(new Blob([out], {type:'application/pdf'}));
-      const a = document.createElement('a');
-      a.href = url; a.download = fname; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url), 8000);
-      toast(msg, unencodable ? 8000 : 2600);
-    }
+    if (S.downloads && S.downloads.save) await S.downloads.save({filename:fname, data:out});  // inside claude.ai
+    else download(out, fname);                 // anywhere else: an ordinary download
+    toast(msg, unencodable ? 8000 : 2600);
   }catch(e){
     if (e && e.code === 'declined') toast('Export cancelled.');
     else { console.error(e); toast('Export failed: ' + (e && (e.message || e.code) || 'unknown'), 5000); }
@@ -1281,6 +1553,12 @@ $('#openBtn2').addEventListener('click', ()=>$('#file').click());
 $('#file').addEventListener('change', e => { pickFile(e.target.files[0]); e.target.value = ''; });
 $('#exportBtn').addEventListener('click', ()=>exportPDF(false));
 $('#saveWork').addEventListener('click', ()=>exportPDF(true));
+$('#syncBtn').addEventListener('click', linkSync);
+$('#openSyncBtn').addEventListener('click', openSynced);
+if (FS_OK) $('#openSyncBtn').hidden = false;
+$('#backupBtn').addEventListener('click', backupLibrary);
+$('#restoreBtn').addEventListener('click', ()=>$('#libfile').click());
+$('#libfile').addEventListener('change', e => { restoreLibrary(e.target.files[0]); e.target.value = ''; });
 $('#undo').addEventListener('click', undo);
 $('#redo').addEventListener('click', redo);
 $('#prev').addEventListener('click', ()=>goPage((+$('#pageno').value || 1) - 1));
@@ -1357,7 +1635,8 @@ window.addEventListener('beforeunload', e => { if (S.dirty){ save(); } });
 
 /* test hook for automated checks: load bytes without the file picker */
 window.__inkpadLoad = async (bytes, name) => { const u = new Uint8Array(bytes); await open(u, name || 'test.pdf', await sha(u)); };
-window.__nijimi = {S, save, exportPDF, open, sha};
+window.__nijimi = {S, save, exportPDF, buildPDF, open, sha, backupLibrary, restoreLibrary,
+                   zipWrite, zipRead, writeSync, pullSync, queueSync, syncChip, FS_OK, get, put};
 
 buildSwatches(); buildPens(); buildKinds(); setTool('pen'); refreshHistory(); drawRecents();
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { S.downloads = d; }).catch(()=>{ S.downloads = null; });
